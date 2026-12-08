@@ -1,0 +1,10 @@
+.aws-sam/
+packaged.yaml
+reports/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+*.pem
+.DS_Store
