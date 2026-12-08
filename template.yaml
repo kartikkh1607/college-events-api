@@ -1,0 +1,309 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  UC06 - College Events serverless REST API with canary releases.
+  HTTP API (API Gateway) + Lambda + DynamoDB, released through CodeDeploy
+  canary (10% for 5 minutes) with alarm-based automatic rollback.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email that receives alarm notifications (confirm the SNS email once).
+    AllowedPattern: ".+@.+\\..+"
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 128
+    Timeout: 5
+    Tracing: Active
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref EventsTable
+        APP_ENV: !Ref Environment
+    Tags:
+      Project: college-events-api
+      UseCase: UC06
+      Environment: !Ref Environment
+
+Resources:
+  # ------------------------------------------------------------------ data
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true          # encrypted at rest with the AWS-managed KMS key (aws/dynamodb)
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - { Key: Project, Value: college-events-api }
+        - { Key: UseCase, Value: UC06 }
+        - { Key: Environment, Value: !Ref Environment }
+
+  AdminTokenSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AWS::StackName}/admin-token"
+      Description: Token required in the x-admin-token header to create events
+      GenerateSecretString:
+        PasswordLength: 32
+        ExcludePunctuation: true
+      Tags:
+        - { Key: Project, Value: college-events-api }
+        - { Key: UseCase, Value: UC06 }
+
+  # ------------------------------------------------------------------- API
+  EventsApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Description: College Events REST API
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationError":"$context.integrationErrorMessage"}'
+      Tags:
+        Project: college-events-api
+        UseCase: UC06
+
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/apigateway/${AWS::StackName}-access"
+      RetentionInDays: 7
+
+  # ------------------------------------------------------------- functions
+  EventsReadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Read routes - health, list events, get event
+      CodeUri: src/events/
+      Handler: app.read_handler
+      AutoPublishAlias: live
+      DeploymentPreference:
+        Type: Canary10Percent5Minutes
+        Alarms:
+          - !Ref ReadNewVersionErrorsAlarm
+        Hooks:
+          PreTraffic: !Ref PreTrafficHookFunction
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref EventsTable
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: /health, Method: GET }
+        ListEvents:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: /events, Method: GET }
+        GetEvent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: "/events/{id}", Method: GET }
+
+  EventsWriteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Write route - create event (needs admin token)
+      CodeUri: src/events/
+      Handler: app.write_handler
+      AutoPublishAlias: live
+      DeploymentPreference:
+        Type: Canary10Percent5Minutes
+        Alarms:
+          - !Ref WriteNewVersionErrorsAlarm
+      Environment:
+        Variables:
+          ADMIN_SECRET_ARN: !Ref AdminTokenSecret
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref EventsTable
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref AdminTokenSecret
+      Events:
+        CreateEvent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: /events, Method: POST }
+
+  # CodeDeploy may only invoke hook functions whose name starts with "CodeDeployHook_"
+  PreTrafficHookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "CodeDeployHook_${AWS::StackName}-pre"
+      Description: Smoke-tests the new read version before any traffic shifts
+      CodeUri: src/hooks/
+      Handler: hooks.pre_traffic_handler
+      Timeout: 30
+      DeploymentPreference:
+        Enabled: false
+      Environment:
+        Variables:
+          NEW_VERSION: !Ref EventsReadFunction.Version
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: codedeploy:PutLifecycleEventHookExecutionStatus
+              Resource: !Sub "arn:${AWS::Partition}:codedeploy:${AWS::Region}:${AWS::AccountId}:deploymentgroup:${ServerlessDeploymentApplication}/*"
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Ref EventsReadFunction.Version
+
+  EventsReadLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EventsReadFunction}"
+      RetentionInDays: 7
+
+  EventsWriteLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EventsWriteFunction}"
+      RetentionInDays: 7
+
+  PreTrafficHookLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${PreTrafficHookFunction}"
+      RetentionInDays: 7
+
+  # ------------------------------------------------------------ monitoring
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: College Events API alerts
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+      Tags:
+        - { Key: Project, Value: college-events-api }
+
+  # These two alarms watch ONLY the newly published version during a canary.
+  # If either fires, CodeDeploy rolls the alias back to the previous version.
+  ReadNewVersionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Errors in the new version of the read function (triggers rollback)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: Resource, Value: !Sub "${EventsReadFunction}:live" }
+        - { Name: FunctionName, Value: !Ref EventsReadFunction }
+        - { Name: ExecutedVersion, Value: !GetAtt EventsReadFunction.Version.Version }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  WriteNewVersionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Errors in the new version of the write function (triggers rollback)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: Resource, Value: !Sub "${EventsWriteFunction}:live" }
+        - { Name: FunctionName, Value: !Ref EventsWriteFunction }
+        - { Name: ExecutedVersion, Value: !GetAtt EventsWriteFunction.Version.Version }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API is returning server errors
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - { Name: ApiId, Value: !Ref EventsApi }
+        - { Name: Stage, Value: $default }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  ApiLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: p95 API latency above 1 second for 3 minutes
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions:
+        - { Name: ApiId, Value: !Ref EventsApi }
+        - { Name: Stage, Value: $default }
+      ExtendedStatistic: p95
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}-dashboard"
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type":"metric","x":0,"y":0,"width":12,"height":6,
+             "properties":{"title":"API requests and errors","region":"${AWS::Region}","stat":"Sum","period":60,
+               "metrics":[["AWS/ApiGateway","Count","ApiId","${EventsApi}","Stage","$default"],
+                          [".","4xx",".",".",".","."],
+                          [".","5xx",".",".",".","."]]}},
+            {"type":"metric","x":12,"y":0,"width":12,"height":6,
+             "properties":{"title":"API latency (ms)","region":"${AWS::Region}","period":60,
+               "metrics":[["AWS/ApiGateway","Latency","ApiId","${EventsApi}","Stage","$default",{"stat":"p50"}],
+                          ["...",{"stat":"p95"}]]}},
+            {"type":"metric","x":0,"y":6,"width":12,"height":6,
+             "properties":{"title":"Lambda invocations and errors","region":"${AWS::Region}","stat":"Sum","period":60,
+               "metrics":[["AWS/Lambda","Invocations","FunctionName","${EventsReadFunction}"],
+                          [".","Errors",".","."],
+                          [".","Invocations",".","${EventsWriteFunction}"],
+                          [".","Errors",".","."]]}},
+            {"type":"metric","x":12,"y":6,"width":12,"height":6,
+             "properties":{"title":"DynamoDB consumed capacity","region":"${AWS::Region}","stat":"Sum","period":60,
+               "metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","${EventsTable}"],
+                          [".","ConsumedWriteCapacityUnits",".","."]]}},
+            {"type":"alarm","x":0,"y":12,"width":24,"height":3,
+             "properties":{"title":"Alarm status",
+               "alarms":["${ReadNewVersionErrorsAlarm.Arn}","${WriteNewVersionErrorsAlarm.Arn}",
+                         "${Api5xxAlarm.Arn}","${ApiLatencyAlarm.Arn}"]}}
+          ]
+        }
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the API
+    Value: !Sub "https://${EventsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+  EventsTableName:
+    Value: !Ref EventsTable
+  AdminTokenSecretArn:
+    Description: Read the token with aws secretsmanager get-secret-value
+    Value: !Ref AdminTokenSecret
+  DashboardUrl:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}-dashboard"
