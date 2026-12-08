@@ -33,6 +33,7 @@ _table = None
 _secrets_client = None
 _token_cache = {"value": None, "expires": 0.0}
 TOKEN_TTL_SECONDS = 300
+LIST_LIMIT = 50  # GET /events returns the 50 earliest events
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -80,6 +81,22 @@ def _admin_token():
     secret = _secrets_client.get_secret_value(SecretId=os.environ["ADMIN_SECRET_ARN"])
     _token_cache.update(value=secret["SecretString"], expires=now + TOKEN_TTL_SECONDS)
     return _token_cache["value"]
+
+
+def _scan_all():
+    """Read every item, following DynamoDB's pagination (LastEvaluatedKey).
+
+    scan(Limit=50) would return 50 arbitrary items (scan order is by hash key,
+    not by date), so sorting only those would not give the earliest events.
+    """
+    items, kwargs = [], {}
+    while True:
+        page = table().scan(**kwargs)
+        items.extend(page.get("Items", []))
+        last_key = page.get("LastEvaluatedKey")
+        if not last_key:
+            return items
+        kwargs["ExclusiveStartKey"] = last_key
 
 
 def _body(event):
@@ -137,8 +154,7 @@ def read_handler(event, context):
     elif route == "GET /events":
         if SIMULATE_FAILURE:
             raise RuntimeError("Simulated bug in this release (rollback demo)")
-        items = table().scan(Limit=50).get("Items", [])
-        items.sort(key=lambda i: i.get("date", ""))
+        items = sorted(_scan_all(), key=lambda i: i.get("date", ""))[:LIST_LIMIT]
         result = response(200, {"count": len(items), "events": items})
 
     elif route == "GET /events/{id}":

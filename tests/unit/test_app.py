@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+from datetime import date, timedelta
 
 import pytest
 
@@ -12,11 +13,25 @@ import app  # noqa: E402
 
 
 class FakeTable:
-    def __init__(self):
-        self.items = {}
+    """In-memory table. scan() pages like DynamoDB: page_size items per call plus LastEvaluatedKey."""
 
-    def scan(self, Limit=50):
-        return {"Items": list(self.items.values())[:Limit]}
+    def __init__(self, page_size=1000):
+        self.items = {}
+        self.page_size = page_size
+        self.scan_calls = 0
+
+    def scan(self, ExclusiveStartKey=None, Limit=None):
+        self.scan_calls += 1
+        values = list(self.items.values())
+        start = 0
+        if ExclusiveStartKey:
+            start = [i["id"] for i in values].index(ExclusiveStartKey["id"]) + 1
+        size = min(self.page_size, Limit) if Limit else self.page_size
+        page = values[start:start + size]
+        result = {"Items": page}
+        if start + size < len(values):
+            result["LastEvaluatedKey"] = {"id": page[-1]["id"]}
+        return result
 
     def get_item(self, Key):
         item = self.items.get(Key["id"])
@@ -71,6 +86,22 @@ def test_create_then_get_and_list(fake_table):
 
     listed = json.loads(app.read_handler(ev("GET /events"), None)["body"])
     assert listed["count"] == 1
+
+
+def test_list_returns_50_earliest_across_all_pages(fake_table):
+    # 120 events stored in REVERSE date order and read in pages of 25, so the earliest
+    # dates are on the last pages. A single scan(Limit=50) would return the 50 latest.
+    fake_table.page_size = 25
+    for n in range(120, 0, -1):
+        day = date(2027, 1, 1) + timedelta(days=n)
+        fake_table.items[f"id-{n}"] = {"id": f"id-{n}", "title": f"Event {n}", "date": day.isoformat()}
+
+    body = json.loads(app.read_handler(ev("GET /events"), None)["body"])
+
+    expected = sorted(i["date"] for i in fake_table.items.values())[:50]
+    assert body["count"] == 50
+    assert [e["date"] for e in body["events"]] == expected
+    assert fake_table.scan_calls == 5  # followed LastEvaluatedKey through every page
 
 
 def test_get_missing_event_returns_404(fake_table):
