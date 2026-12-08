@@ -127,7 +127,8 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*"
                   - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/CodeDeployHook_${AWS::StackName}-pre*"
                   - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apigateway/${AWS::StackName}-access*"
-          # CloudWatch alarms publish to the encrypted SNS topic.
+          # CloudWatch alarms publish to the encrypted SNS topic. aws:SourceAccount
+          # limits this to alarms in this account (confused-deputy protection).
           - Sid: AllowCloudWatchAlarmsToPublishToSns
             Effect: Allow
             Principal: { Service: cloudwatch.amazonaws.com }
@@ -135,6 +136,9 @@ Resources:
               - kms:Decrypt
               - kms:GenerateDataKey*
             Resource: "*"
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
       Tags:
         - { Key: Project, Value: college-events-api }
         - { Key: UseCase, Value: UC06 }

@@ -151,7 +151,8 @@ month. The key has a 7-day deletion window so a mistake can be undone.
    and `kms:DescribeKey`, and only through DynamoDB or Secrets Manager (`kms:ViaService`).
 2. CloudWatch Logs (`logs.ap-south-1.amazonaws.com`), with an encryption-context condition so it
    can use the key only for this stack's log groups.
-3. CloudWatch (`cloudwatch.amazonaws.com`), so alarms can publish to the encrypted SNS topic.
+3. CloudWatch (`cloudwatch.amazonaws.com`), so alarms can publish to the encrypted SNS topic, limited
+   to alarms in this account by an `aws:SourceAccount` condition (confused-deputy protection).
    Without this, alarm emails would silently stop.
 4. The pipeline's CloudFormation deploy role (ARN passed in as `DeployRoleArn`), with only the actions
    CloudFormation needs on this key. I first used an IAM statement conditioned on the key's
