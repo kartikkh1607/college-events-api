@@ -1,0 +1,11 @@
+# checkov configuration, loaded automatically from the repo root by
+#   checkov -f template.yaml -f pipeline/pipeline.yaml --framework cloudformation
+# The build fails on any failed check.
+# There is no repo-wide skip list: every accepted finding is skipped on the one resource it
+# applies to, with its reason, in that resource's Metadata (checkov: skip: - id / comment).
+#   template.yaml          EventsReadFunction, EventsWriteFunction, PreTrafficHookFunction
+#                          (CKV_AWS_115, CKV_AWS_116, CKV_AWS_117, CKV_AWS_173)
+#   pipeline/pipeline.yaml ArtifactBucket (CKV_AWS_18, CKV_AWS_21)
+# A new resource that fails one of these checks therefore fails the build until it is fixed
+# or gets its own reviewed skip.
+compact: true
