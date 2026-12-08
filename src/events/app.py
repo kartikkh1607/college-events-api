@@ -183,7 +183,9 @@ def write_handler(event, context):
     try:
         payload = _body(event)
     except (ValueError, UnicodeDecodeError):
-        return response(400, {"message": "Body must be valid JSON"})
+        result = response(400, {"message": "Body must be valid JSON"})
+        _log(event, result["statusCode"], started)
+        return result
 
     item, errors = validate_event(payload)
     if errors:

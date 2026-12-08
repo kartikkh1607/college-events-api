@@ -114,6 +114,15 @@ def test_bad_json_returns_400(fake_table):
     assert app.write_handler(event, None)["statusCode"] == 400
 
 
+def test_bad_json_is_logged(fake_table, monkeypatch):
+    calls = []
+    monkeypatch.setattr(app, "_log", lambda event, status, started: calls.append((event["routeKey"], status)))
+    event = ev("POST /events", token="secret-token")
+    event["body"] = "{not json"
+    app.write_handler(event, None)
+    assert calls == [("POST /events", 400)]
+
+
 @pytest.mark.parametrize("payload, field", [
     ({**GOOD, "title": ""}, "title"),
     ({**GOOD, "date": "14-02-2027"}, "date"),
