@@ -14,6 +14,20 @@ Parameters:
     Type: String
     Default: dev
     AllowedValues: [dev, prod]
+    Description: Deployment environment. The pipeline deploys "dev" first, then "prod" after manual approval.
+
+# Per-environment settings. dev is kept small and cheap; prod gets more headroom
+# and keeps logs longer for troubleshooting.
+Mappings:
+  EnvConfig:
+    dev:
+      ThrottleRate: 10
+      ThrottleBurst: 20
+      LogRetentionDays: 7
+    prod:
+      ThrottleRate: 50
+      ThrottleBurst: 100
+      LogRetentionDays: 30
 
 Globals:
   Function:
@@ -70,8 +84,8 @@ Resources:
     Properties:
       Description: College Events REST API
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 20
-        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: !FindInMap [EnvConfig, !Ref Environment, ThrottleBurst]
+        ThrottlingRateLimit: !FindInMap [EnvConfig, !Ref Environment, ThrottleRate]
       AccessLogSettings:
         DestinationArn: !GetAtt ApiAccessLogGroup.Arn
         Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationError":"$context.integrationErrorMessage"}'
@@ -83,7 +97,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/apigateway/${AWS::StackName}-access"
-      RetentionInDays: 7
+      RetentionInDays: !FindInMap [EnvConfig, !Ref Environment, LogRetentionDays]
 
   # ------------------------------------------------------------- functions
   EventsReadFunction:
@@ -165,19 +179,19 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${EventsReadFunction}"
-      RetentionInDays: 7
+      RetentionInDays: !FindInMap [EnvConfig, !Ref Environment, LogRetentionDays]
 
   EventsWriteLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${EventsWriteFunction}"
-      RetentionInDays: 7
+      RetentionInDays: !FindInMap [EnvConfig, !Ref Environment, LogRetentionDays]
 
   PreTrafficHookLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${PreTrafficHookFunction}"
-      RetentionInDays: 7
+      RetentionInDays: !FindInMap [EnvConfig, !Ref Environment, LogRetentionDays]
 
   # ------------------------------------------------------------ monitoring
   AlertsTopic:

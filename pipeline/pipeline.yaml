@@ -1,8 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   UC06 - CI/CD pipeline for the College Events API.
-  GitHub push -> CodeBuild (lint + unit tests + sam package) -> CloudFormation deploy
-  (which triggers the CodeDeploy canary defined in template.yaml).
+  GitHub push -> CodeBuild (lint + security scan + unit tests + sam package)
+  -> Deploy-Dev (stack <AppStackName>-dev) -> Manual Approval
+  -> Deploy-Prod (stack <AppStackName>-prod). Each deploy triggers the
+  CodeDeploy canary defined in template.yaml.
 
 Parameters:
   GitHubRepo:
@@ -14,7 +16,9 @@ Parameters:
   AppStackName:
     Type: String
     Default: college-events-api
-    Description: Name of the application stack the pipeline deploys
+    Description: >
+      Base name of the application stacks. The pipeline deploys
+      <AppStackName>-dev and, after manual approval, <AppStackName>-prod.
   AlertEmail:
     Type: String
     Description: Email for alarm notifications (passed to the app stack)
@@ -135,8 +139,8 @@ Resources:
         - { Key: Project, Value: college-events-api }
 
   # --------------------------------------------------------------- deploy
-  # Role CloudFormation uses to create the app stack. Scoped to the services
-  # the app needs; IAM changes are limited to roles named after the app stack.
+  # Role CloudFormation uses to create the dev and prod app stacks. Scoped to the
+  # services the app needs; IAM changes are limited to roles named after those stacks.
   CloudFormationDeployRole:
     Type: AWS::IAM::Role
     Properties:
@@ -184,7 +188,9 @@ Resources:
                   - iam:DeleteRolePolicy
                   - iam:ListRolePolicies
                   - iam:ListAttachedRolePolicies
-                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-*"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-dev-*"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-prod-*"
               - Sid: SamTransform
                 Effect: Allow
                 Action: cloudformation:CreateChangeSet
@@ -228,7 +234,8 @@ Resources:
                   - cloudformation:ExecuteChangeSet
                   - cloudformation:DeleteChangeSet
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}/*"
+                  - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}-dev/*"
+                  - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AppStackName}-prod/*"
                   - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31"
               - Effect: Allow
                 Action: cloudformation:ValidateTemplate
@@ -268,17 +275,37 @@ Resources:
                 ProjectName: !Ref BuildProject
               InputArtifacts: [{ Name: SourceOutput }]
               OutputArtifacts: [{ Name: BuildOutput }]
-        - Name: Deploy
+        # The same packaged template goes to dev first. A canary that fails in dev
+        # rolls back there and the pipeline stops, so the change never reaches prod.
+        - Name: Deploy-Dev
           Actions:
-            - Name: CanaryDeploy
+            - Name: CanaryDeployDev
               ActionTypeId: { Category: Deploy, Owner: AWS, Provider: CloudFormation, Version: "1" }
               Configuration:
                 ActionMode: CREATE_UPDATE
-                StackName: !Ref AppStackName
+                StackName: !Sub "${AppStackName}-dev"
                 TemplatePath: BuildOutput::packaged.yaml
                 Capabilities: CAPABILITY_IAM,CAPABILITY_AUTO_EXPAND
                 RoleArn: !GetAtt CloudFormationDeployRole.Arn
                 ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "dev"}'
+              InputArtifacts: [{ Name: BuildOutput }]
+        - Name: Approval
+          Actions:
+            - Name: ApproveProdRelease
+              ActionTypeId: { Category: Approval, Owner: AWS, Provider: Manual, Version: "1" }
+              Configuration:
+                CustomData: !Sub "Dev canary passed. Check ${AppStackName}-dev (./scripts/smoke.sh dev) before approving the prod release."
+        - Name: Deploy-Prod
+          Actions:
+            - Name: CanaryDeployProd
+              ActionTypeId: { Category: Deploy, Owner: AWS, Provider: CloudFormation, Version: "1" }
+              Configuration:
+                ActionMode: CREATE_UPDATE
+                StackName: !Sub "${AppStackName}-prod"
+                TemplatePath: BuildOutput::packaged.yaml
+                Capabilities: CAPABILITY_IAM,CAPABILITY_AUTO_EXPAND
+                RoleArn: !GetAtt CloudFormationDeployRole.Arn
+                ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "prod"}'
               InputArtifacts: [{ Name: BuildOutput }]
       Tags:
         - { Key: Project, Value: college-events-api }

@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Quick end-to-end check of the deployed API: health, auth, create, list, get.
+# Quick end-to-end check of a deployed API: health, auth, create, list, get.
+# Usage: ./scripts/smoke.sh [STAGE]   STAGE = dev (default) | prod
 set -euo pipefail
 
+STAGE="${1:-dev}"
+case "$STAGE" in dev|prod) ;; *) echo "STAGE must be dev or prod (got '$STAGE')" >&2; exit 2 ;; esac
+
 REGION="${AWS_REGION:-ap-south-1}"
-STACK="college-events-api"
+STACK="college-events-api-$STAGE"
 
 out() { aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
           --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
@@ -12,7 +16,7 @@ API="$(out ApiUrl)"
 TOKEN="$(aws secretsmanager get-secret-value --region "$REGION" \
           --secret-id "$(out AdminTokenSecretArn)" --query SecretString --output text)"
 
-echo "API: $API"
+echo "Stage: $STAGE   API: $API"
 echo "--- GET /health";        curl -s "$API/health"; echo
 echo "--- POST without token (expect 401)"
 curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API/events" -H "Content-Type: application/json" -d '{}'

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time: create the CI/CD pipeline stack. After this, every git push deploys.
+# One-time: create the CI/CD pipeline stack. After this, every git push deploys
+# to college-events-api-dev, and to college-events-api-prod after manual approval.
 # Usage: ./scripts/deploy-pipeline.sh <github-owner/repo> <alert-email>
 set -euo pipefail
 
@@ -25,5 +26,6 @@ NEXT (one-time, cannot be done from code - AWS requires a human to authorise Git
   1. Console > Developer Tools > Settings > Connections
   2. Open "college-events-api-gh" (status: Pending) > Update pending connection > authorise GitHub
   3. Console > CodePipeline > college-events-api-pipeline > Release change
-  4. Confirm the SNS subscription email that arrives after the first deploy
+  4. Confirm the SNS subscription emails (one from the dev stack, one from prod)
+  5. After the dev deploy, approve the release in the pipeline's Approval stage
 MSG
