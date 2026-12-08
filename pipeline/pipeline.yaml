@@ -233,6 +233,7 @@ Resources:
                   - dynamodb:UpdateTable
                   - dynamodb:UpdateContinuousBackups
                   - dynamodb:UpdateTimeToLive
+                  - dynamodb:UpdateContributorInsights
                   - dynamodb:TagResource
                   - dynamodb:UntagResource
                   - dynamodb:ListTagsOfResource
@@ -298,6 +299,7 @@ Resources:
                   - sns:TagResource
                   - sns:UntagResource
                   - sns:ListTagsForResource
+                  - sns:GetDataProtectionPolicy
                 Resource:
                   - !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${AppStackName}-dev-*"
                   - !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${AppStackName}-prod-*"
@@ -328,6 +330,8 @@ Resources:
                   - logs:UntagLogGroup
                   - logs:ListTagsForResource
                   - logs:ListTagsLogGroup
+                  - logs:GetDataProtectionPolicy
+                  - logs:DeleteDataProtectionPolicy
                 Resource:
                   - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AppStackName}-dev-*"
                   - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AppStackName}-prod-*"
