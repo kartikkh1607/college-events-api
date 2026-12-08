@@ -51,10 +51,18 @@ Same template, different `Environment` parameter. The `Mappings` section gives p
 throttling (50 vs 10 rps) and longer log retention (30 vs 7 days). Each
 stack has its own table, secret, KMS key, alarms and dashboard.
 
+**Prod data is deleted with the stack. Isn't that dangerous?**
+Yes, and it is deliberate for coursework: the key has `DeletionPolicy: Delete` and the table and
+secret use the default (Delete), so the clean-up script removes everything and nothing keeps costing
+money. A real system would use `DeletionPolicy: Retain` (and `UpdateReplacePolicy: Retain`) on the
+prod table, secret and key, so a deleted or replaced stack cannot destroy data or its key.
+
 **What happens to the buggy release in your demo?**
 It is deployed to dev, the alarm fires during the dev canary, CodeDeploy rolls dev back, the
 Deploy-Dev stage fails and the pipeline stops before the approval. Prod keeps running the previous
-version.
+version. This depends on traffic in dev during the 5-minute canary (`./scripts/traffic.sh dev`):
+the hook only checks `/health`, and with `TreatMissingData: notBreaching` a canary that receives no
+requests records no errors and passes. Then the manual approval is the only remaining check.
 
 **What security checks run in the build?**
 `bandit -r src` scans the Python code (for example for hard-coded passwords, `eval`, unsafe
@@ -179,7 +187,10 @@ rollback. Each environment has its own dashboard.
 
 **Why `TreatMissingData: notBreaching`?**
 With no traffic there are no data points. Without this setting the alarm could stay in
-INSUFFICIENT_DATA or fire falsely.
+INSUFFICIENT_DATA or fire falsely. The trade-off: a canary that gets no traffic also passes, because
+"no data" counts as healthy. So "a buggy release never reaches prod" is only true when dev has
+traffic during the canary. The demo runs `traffic.sh dev` for that reason; a real system would run
+synthetic traffic (for example CloudWatch Synthetics canaries) against dev on every deployment.
 
 ## Cost
 

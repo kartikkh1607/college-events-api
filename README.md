@@ -8,7 +8,7 @@ fully automated pipeline. Every change is security-scanned and tested, then rele
 stack and, only after a **manual approval**, to a **prod** stack. In each stack the new version
 gets **10% of traffic for 5 minutes** first. If it throws errors, a CloudWatch alarm fires and
 **CodeDeploy rolls back automatically**, with no human action. A bad release is stopped in dev
-and never reaches prod.
+and never reaches prod, provided dev gets traffic during its canary (see section 6).
 
 ![Architecture](docs/architecture.png)
 
@@ -54,6 +54,12 @@ Example body for `POST /events`:
 
 Both stacks come from the same `template.yaml`; the pipeline passes `Environment=dev` or `prod`
 and the per-environment values come from the template's `Mappings` section (`EnvConfig`).
+
+Prod uses the same deletion behaviour as dev **on purpose**: the KMS key has `DeletionPolicy: Delete`,
+and the table and secret use CloudFormation's default (Delete), so `scripts/cleanup.sh all` leaves
+nothing behind after the coursework. A real production system would set `DeletionPolicy: Retain`
+(and `UpdateReplacePolicy: Retain`) on the prod table, secret and key, so that deleting or
+replacing the stack cannot destroy data or the key that decrypts it.
 
 ### Why no VPC
 
@@ -155,6 +161,13 @@ throttling per environment (dev 10 rps, prod 50 rps) caps the load instead. chec
 6. **Approval stage:** a person checks dev (`./scripts/smoke.sh dev`, dashboard) and approves or rejects.
 7. **Deploy-Prod stage:** the same packaged template is deployed to `college-events-api-prod` with the same hook, canary and alarms.
 8. **Success:** with no alarm, traffic moves to 100% and the old version stays available for future rollbacks.
+
+> **When does this hold?** The rollback is triggered by alarms on Lambda errors, and the
+> pre-traffic hook only checks `/health`. The alarms use `TreatMissingData: notBreaching`, so if
+> nobody calls the new version during the 5-minute dev canary there are no errors to count: the
+> canary passes and a bug outside `/health` can be approved into prod. "A buggy release never
+> reaches prod" holds only when there is traffic in dev during the canary, which is why the demo
+> runs `./scripts/traffic.sh dev` and why the approver should check dev before approving.
 
 Artifacts are versioned as Lambda versions and as packaged templates stored per commit in S3 (`sam/<commit-sha>/`).
 

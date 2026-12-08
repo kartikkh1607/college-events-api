@@ -59,6 +59,11 @@ Explain the three safety nets: the hook catches a version that is completely bro
 sees it; the alarm catches bugs that only appear under real traffic and limits the impact to 10% of
 dev traffic; and the dev stage plus manual approval keeps prod away from anything that failed in dev.
 
+Be precise about the claim: "never reaches prod" holds only because `traffic.sh dev` is running
+during the 5-minute canary. The hook only checks `/health`, and the alarms use
+`TreatMissingData: notBreaching`, so a canary with no traffic sees no errors and passes. Without
+dev traffic this buggy release would reach the Approval stage, and only the human check would stop it.
+
 ## 6. Monitoring, security and cost (2 min)
 - Dashboard (`college-events-api-dev-dashboard`): point at the spike in errors and the alarm widget.
 - Logs: open the read function's log group, show a structured JSON log line and that the log group
