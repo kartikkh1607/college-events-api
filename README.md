@@ -180,7 +180,8 @@ See [docs/cost-estimate.md](docs/cost-estimate.md). Expected cost for the whole 
 few US dollars at most, mostly covered by the Free Tier.
 
 ```bash
-./scripts/cleanup.sh all   # deletes dev + prod stacks, empties the bucket, deletes the pipeline, prints proof
+./scripts/cleanup.sh all   # deletes dev + prod stacks, empties the bucket, deletes the pipeline and
+                           # the SAM CLI managed stack (aws-sam-cli-managed-default), prints proof
 ./scripts/cleanup.sh dev   # (default) deletes only the dev stack
 ```
 
