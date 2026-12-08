@@ -13,6 +13,14 @@ multi-AZ by default, so I get high availability without managing subnets, instan
 AWS runs these managed services across multiple AZs in the region. If one AZ fails, requests are
 served from the others automatically. That is why there is no VPC in the diagram.
 
+**Why no VPC? Isn't a VPC more secure?**
+A VPC isolates network traffic to private resources. This API has no private resources: Lambda
+talks to DynamoDB and Secrets Manager over TLS on AWS endpoints, authorised by IAM. Putting Lambda
+in a VPC would need subnets in two AZs and a NAT gateway (about $35/month each) or VPC endpoints,
+and would add no protection, because nothing can connect *into* a Lambda function anyway. Security
+comes from least-privilege IAM, KMS encryption and TLS. I would add a VPC if the API had to reach
+RDS or an on-premises network.
+
 **Why HTTP API and not REST API?**
 HTTP API is cheaper and has lower latency, and it supports what I need: Lambda proxy, throttling
 and access logs. REST API adds features I do not use, such as usage plans and request validation models.
@@ -29,8 +37,30 @@ to manage from Lambda.
 
 **Explain your pipeline.**
 Push to `main` → CodePipeline pulls the code through a CodeConnections GitHub connection → CodeBuild
-lints templates, runs unit tests and packages the app into S3 → the CloudFormation action updates the
-stack → CodeDeploy performs the canary release.
+lints templates, runs bandit and checkov, runs unit tests and packages the app into S3 →
+**Deploy-Dev** updates `college-events-api-dev` (CodeDeploy canary) → **Manual Approval** →
+**Deploy-Prod** updates `college-events-api-prod` with the same package and the same canary.
+
+**Why have dev and prod if you already have a canary?**
+The canary limits the impact to 10% of users, but they are still real users. Dev takes that hit first,
+on a separate stack with its own data, key and alarms. If dev rolls back, the pipeline stops and prod
+never sees the change. The approval adds a human check (smoke test, dashboard) before prod.
+
+**How do dev and prod differ?**
+Same template, different `Environment` parameter. The `Mappings` section gives prod higher API
+throttling (50 vs 10 rps), more reserved concurrency and longer log retention (30 vs 7 days). Each
+stack has its own table, secret, KMS key, alarms and dashboard.
+
+**What happens to the buggy release in your demo?**
+It is deployed to dev, the alarm fires during the dev canary, CodeDeploy rolls dev back, the
+Deploy-Dev stage fails and the pipeline stops before the approval. Prod keeps running the previous
+version.
+
+**What security checks run in the build?**
+`bandit -r src` scans the Python code (for example for hard-coded passwords, `eval`, unsafe
+subprocess calls). `checkov` scans both CloudFormation templates against AWS best-practice policies
+(encryption, logging, IAM wildcards). Either one failing stops the pipeline. Checks I deliberately
+accept are listed in `.checkov.yaml`, each with a written reason.
 
 **What exactly is a canary release here?**
 SAM publishes a new Lambda version and points the `live` alias at both versions with weights:
@@ -86,19 +116,48 @@ It compares in constant time, so an attacker cannot guess the token character by
 response timing.
 
 **Is the CloudFormation deploy role least privilege?**
-It is limited to the services the stack needs and can only manage IAM roles whose names start with
-the app stack name. A production setup would narrow the service actions further. I accepted this
-trade-off to keep the pipeline maintainable.
+Much closer now. There are no `service:*` grants: each service gets the specific create, update,
+delete and describe actions CloudFormation calls, scoped to resources named
+`college-events-api-dev-*` or `-prod-*`. IAM changes are limited to those stacks' roles, and those roles
+can only be passed to Lambda and CodeDeploy. KMS actions only work on keys tagged
+`Project=college-events-api`. A few calls (for example `logs:CreateLogDelivery` for API access logs)
+do not support resource-level permissions, so they stay on `Resource: "*"` in their own,
+commented statements. checkov's IAM checks (`CKV_AWS_108`–`111`) now pass without any skip.
 
 **Encryption?**
 In transit: HTTPS only (API Gateway), and the artifact bucket denies non-TLS requests.
-At rest: DynamoDB with KMS, S3 with SSE, and Secrets Manager with KMS.
+At rest: one **customer-managed KMS key per stack** encrypts DynamoDB, the Secrets Manager secret,
+the SNS topic and all CloudWatch log groups. The S3 artifact bucket uses SSE-S3.
+
+**Why a customer-managed key instead of the AWS-managed defaults?**
+I control the key policy (who can use it), rotation is on, every use is logged in CloudTrail, and
+deleting the key would make the data unreadable (crypto-shredding). It costs about $1 per key per
+month. The key has a 7-day deletion window so a mistake can be undone.
+
+**What is in the key policy?**
+1. The account root, so IAM policies can grant use of the key. The Lambda roles get only `kms:Decrypt`
+   and `kms:DescribeKey`, and only through DynamoDB or Secrets Manager (`kms:ViaService`).
+2. CloudWatch Logs (`logs.ap-south-1.amazonaws.com`), with an encryption-context condition so it
+   can use the key only for this stack's log groups.
+3. CloudWatch (`cloudwatch.amazonaws.com`), so alarms can publish to the encrypted SNS topic.
+   Without this, alarm emails would silently stop.
+
+**Which checkov findings did you skip and why?**
+- Lambda DLQ (`CKV_AWS_116`): the functions are invoked synchronously by API Gateway. The caller
+  gets the error directly; a DLQ only applies to asynchronous invocations.
+- Lambda in VPC (`CKV_AWS_117`): no private resources (see "Why no VPC").
+- Lambda environment-variable encryption with a CMK (`CKV_AWS_173`): the variables hold only a table
+  name, an environment name and a secret *ARN*, no secret values. Lambda already encrypts them at rest.
+- Artifact bucket access logging and versioning (`CKV_AWS_18`, `CKV_AWS_21`): the bucket holds
+  short-lived build outputs, stored under the commit SHA and deleted after 14 days. CloudTrail already
+  records who changed the bucket.
 
 ## Monitoring
 
 **What do you monitor?**
 API request count, 4xx, 5xx and p95 latency; Lambda errors and invocations; DynamoDB capacity.
-Four alarms send email through SNS, and two of them drive automatic rollback.
+Four alarms per stack send email through an encrypted SNS topic, and two of them drive automatic
+rollback. Each environment has its own dashboard.
 
 **Why `TreatMissingData: notBreaching`?**
 With no traffic there are no data points. Without this setting the alarm could stay in
@@ -108,12 +167,21 @@ INSUFFICIENT_DATA or fire falsely.
 
 **What would this cost in production?**
 It scales with requests. At about 1 million requests per month the API, Lambda and DynamoDB together
-cost only a few dollars, because nothing runs while idle.
+cost only a few dollars, because nothing runs while idle. The fixed costs are small: KMS about $1 per
+key per month, Secrets Manager $0.40 per secret, alarms $0.10 each.
+
+**Why reserved concurrency?**
+It caps how many copies of each function can run at once (dev 5/2, prod 20/5). A traffic spike or
+a bug in a retry loop cannot use up the account's whole Lambda concurrency or run up a large bill,
+and the write function cannot hammer DynamoDB.
 
 ## SAA-C03 style quick checks
 
 - Lambda maximum timeout: 15 minutes (this project uses 5 seconds).
 - DynamoDB on-demand vs provisioned: on-demand for unpredictable traffic, provisioned with auto scaling for steady traffic.
 - Lambda in a VPC: only needed to reach private resources such as RDS. It would then need a NAT gateway or VPC endpoints for AWS APIs.
+- KMS automatic rotation for customer-managed keys: yearly by default; old key material is kept so old data still decrypts.
+- KMS key deletion: always scheduled, with a waiting period of 7–30 days (this project uses 7).
+- Lambda DLQ / on-failure destinations: only for asynchronous invocations (S3, SNS, EventBridge), not for API Gateway calls.
 - API Gateway throttling returns HTTP 429.
 - CloudWatch standard metrics have 1-minute resolution; high-resolution custom metrics go down to 1 second.
