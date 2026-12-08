@@ -119,8 +119,9 @@ response timing.
 Much closer now. There are no `service:*` grants: each service gets the specific create, update,
 delete and describe actions CloudFormation calls, scoped to resources named
 `college-events-api-dev-*` or `-prod-*`. IAM changes are limited to those stacks' roles, and those roles
-can only be passed to Lambda and CodeDeploy. KMS actions only work on keys tagged
-`Project=college-events-api`. A few calls (for example `logs:CreateLogDelivery` for API access logs)
+can only be passed to Lambda and CodeDeploy. The role has no IAM access to existing KMS keys: each
+app key's own key policy grants it the key actions by ARN, and an explicit deny keeps it off the
+pipeline's key. A few calls (for example `logs:CreateLogDelivery` for API access logs)
 do not support resource-level permissions, so they stay on `Resource: "*"` in their own,
 commented statements. checkov's IAM checks (`CKV_AWS_108`–`111`) now pass without any skip.
 
@@ -141,6 +142,11 @@ month. The key has a 7-day deletion window so a mistake can be undone.
    can use the key only for this stack's log groups.
 3. CloudWatch (`cloudwatch.amazonaws.com`), so alarms can publish to the encrypted SNS topic.
    Without this, alarm emails would silently stop.
+4. The pipeline's CloudFormation deploy role (ARN passed in as `DeployRoleArn`), with only the actions
+   CloudFormation needs on this key. I first used an IAM statement conditioned on the key's
+   `Project` tag, but tag changes can take up to 5 minutes to affect KMS authorization, so the first
+   deploy could fail with AccessDenied. A key-policy grant applies immediately and only to this key.
+   For a local `sam deploy` the parameter is empty and the statement is left out.
 
 **Which checkov findings did you skip and why?**
 - Lambda DLQ (`CKV_AWS_116`): the functions are invoked synchronously by API Gateway. The caller

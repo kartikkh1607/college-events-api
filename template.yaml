@@ -15,6 +15,17 @@ Parameters:
     Default: dev
     AllowedValues: [dev, prod]
     Description: Deployment environment. The pipeline deploys "dev" first, then "prod" after manual approval.
+  DeployRoleArn:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(arn:aws[a-z-]*:iam::\\d{12}:role/.+)?$"
+    Description: >
+      ARN of the CloudFormation deploy role (the pipeline passes it). AppKey's key policy grants
+      this role the key actions it needs. Leave empty for a local "sam deploy" test, which runs
+      with your own IAM credentials.
+
+Conditions:
+  HasDeployRole: !Not [!Equals [!Ref DeployRoleArn, ""]]
 
 # Per-environment settings. dev is kept small and cheap; prod gets more headroom
 # and keeps logs longer for troubleshooting.
@@ -61,12 +72,44 @@ Resources:
         Version: "2012-10-17"
         Statement:
           # Lets IAM policies in this account grant use of the key (the Lambda
-          # roles and the CloudFormation deploy role get only what they need).
+          # roles get only kms:Decrypt/DescribeKey via DynamoDB or Secrets Manager).
           - Sid: EnableIamPolicies
             Effect: Allow
             Principal: { AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root" }
             Action: kms:*
             Resource: "*"
+          # The pipeline's CloudFormation deploy role manages THIS key through the key
+          # policy, not through a tag-conditioned IAM statement: a new key's tags can take
+          # up to 5 minutes to count for KMS authorization, so the first deploy could get
+          # AccessDenied. A key policy applies to this one key only, so the role gets no
+          # access to any other key in the account (for example the pipeline's own key).
+          - !If
+            - HasDeployRole
+            - Sid: AllowCloudFormationDeployRole
+              Effect: Allow
+              Principal: { AWS: !Ref DeployRoleArn }
+              Action:
+                - kms:DescribeKey
+                - kms:GetKeyPolicy
+                - kms:PutKeyPolicy
+                - kms:GetKeyRotationStatus
+                - kms:EnableKeyRotation
+                - kms:UpdateKeyDescription
+                - kms:ListResourceTags
+                - kms:TagResource
+                - kms:UntagResource
+                - kms:ScheduleKeyDeletion
+                - kms:CreateGrant
+                - kms:RevokeGrant
+                - kms:Decrypt
+                - kms:Encrypt
+                - kms:GenerateDataKey
+                # The key side of the alias (alias/<stack>); the alias side is in the role's IAM policy.
+                - kms:CreateAlias
+                - kms:UpdateAlias
+                - kms:DeleteAlias
+              Resource: "*"
+            - !Ref AWS::NoValue
           # CloudWatch Logs encrypts this stack's log groups only.
           - Sid: AllowCloudWatchLogsForThisStack
             Effect: Allow

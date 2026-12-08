@@ -356,40 +356,32 @@ Resources:
                   - logs:DeleteLogDelivery
                   - logs:PutResourcePolicy
                 Resource: "*"
-              - Sid: CreateTaggedKmsKey
+              # KMS: this role has NO IAM access to existing keys. Each app stack's key
+              # (AppKey in template.yaml) grants this role, by ARN, the actions it needs in
+              # its own key policy. Only creating a key happens here, because there is no
+              # key (and so no key policy) yet. kms:TagResource is needed to pass tags in
+              # CreateKey; tags no longer give this role access to anything.
+              - Sid: CreateAppKey
                 Effect: Allow
                 Action: [kms:CreateKey, kms:TagResource]
                 Resource: "*"
                 Condition:
-                  StringEquals: { "aws:RequestTag/Project": college-events-api }
-              # Every other key action only works on keys tagged Project=college-events-api
-              # (the app stacks' own keys), not on other keys in the account.
-              - Sid: ManageAndUseAppKeysOnly
-                Effect: Allow
-                Action:
-                  - kms:DescribeKey
-                  - kms:GetKeyPolicy
-                  - kms:PutKeyPolicy
-                  - kms:GetKeyRotationStatus
-                  - kms:EnableKeyRotation
-                  - kms:UpdateKeyDescription
-                  - kms:ListResourceTags
-                  - kms:UntagResource
-                  - kms:ScheduleKeyDeletion
-                  - kms:CreateGrant
-                  - kms:Decrypt
-                  - kms:Encrypt
-                  - kms:GenerateDataKey
-                Resource: !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
-                Condition:
-                  StringEquals: { "aws:ResourceTag/Project": college-events-api }
+                  StringEquals: { "aws:RequestTag/Environment": [dev, prod] }
+              # Alias side only; the key side of CreateAlias/UpdateAlias/DeleteAlias is
+              # granted in AppKey's key policy, so an app alias cannot point at another key.
               - Sid: AppKeyAliases
                 Effect: Allow
                 Action: [kms:CreateAlias, kms:DeleteAlias, kms:UpdateAlias]
                 Resource:
                   - !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:alias/${AppStackName}-dev"
                   - !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:alias/${AppStackName}-prod"
-                  - !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+              # The pipeline's own key is tagged Project=college-events-api like the app
+              # keys. An explicit deny makes sure no current or future statement lets the
+              # deploy role use, re-tag or delete it.
+              - Sid: DenyPipelineKey
+                Effect: Deny
+                Action: kms:*
+                Resource: !GetAtt PipelineKey.Arn
               - Sid: ReadPackagedCode
                 Effect: Allow
                 Action: [s3:GetObject, s3:GetObjectVersion]
@@ -519,7 +511,7 @@ Resources:
                 TemplatePath: BuildOutput::packaged.yaml
                 Capabilities: CAPABILITY_IAM,CAPABILITY_AUTO_EXPAND
                 RoleArn: !GetAtt CloudFormationDeployRole.Arn
-                ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "dev"}'
+                ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "dev", "DeployRoleArn": "${CloudFormationDeployRole.Arn}"}'
               InputArtifacts: [{ Name: BuildOutput }]
         - Name: Approval
           Actions:
@@ -537,7 +529,7 @@ Resources:
                 TemplatePath: BuildOutput::packaged.yaml
                 Capabilities: CAPABILITY_IAM,CAPABILITY_AUTO_EXPAND
                 RoleArn: !GetAtt CloudFormationDeployRole.Arn
-                ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "prod"}'
+                ParameterOverrides: !Sub '{"AlertEmail": "${AlertEmail}", "Environment": "prod", "DeployRoleArn": "${CloudFormationDeployRole.Arn}"}'
               InputArtifacts: [{ Name: BuildOutput }]
       Tags:
         - { Key: Project, Value: college-events-api }
