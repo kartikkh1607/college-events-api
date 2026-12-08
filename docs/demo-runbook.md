@@ -25,7 +25,7 @@ Open `pipeline/pipeline.yaml` and show the five stages: Source, Build, Deploy-De
 
 ## 3. Show the security gate (1 min)
 Open the latest CodeBuild log: `bandit` reports no issues and `checkov` reports 0 failed checks.
-Open `.checkov.yaml` and explain one skip, for example why there is no DLQ (synchronous API).
+Open `template.yaml` and explain one per-resource skip (`Metadata: checkov: skip:` on a function), for example why there is no DLQ (synchronous API).
 
 ## 4. A good release, dev then prod (5 min)
 1. Change `APP_VERSION` in `src/events/app.py` to `1.1.0` on a feature branch, open a PR, merge.

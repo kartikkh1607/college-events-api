@@ -68,7 +68,8 @@ requests records no errors and passes. Then the manual approval is the only rema
 `bandit -r src` scans the Python code (for example for hard-coded passwords, `eval`, unsafe
 subprocess calls). `checkov` scans both CloudFormation templates against AWS best-practice policies
 (encryption, logging, IAM wildcards). Either one failing stops the pipeline. Checks I deliberately
-accept are listed in `.checkov.yaml`, each with a written reason.
+accept are skipped on the specific resource (`Metadata: checkov: skip:`), each with a written reason;
+there is no repo-wide skip list, so the same issue on a new resource still fails the build.
 
 **What exactly is a canary release here?**
 SAM publishes a new Lambda version and points the `live` alias at both versions with weights:
@@ -204,7 +205,7 @@ Reserved concurrency would cap how many copies of each function run at once. But
 Lambda concurrency limit is 10, and AWS always keeps 10 unreserved, so nothing can be reserved:
 the deploy would fail. Instead, API Gateway throttling per environment (dev 10 rps, prod 50 rps)
 caps the load before it reaches Lambda; extra requests get HTTP 429. I skipped `CKV_AWS_115`
-in `.checkov.yaml` with that reason. With a higher quota I would add reservations back.
+on each function's `Metadata` with that reason. With a higher quota I would add reservations back.
 
 ## SAA-C03 style quick checks
 

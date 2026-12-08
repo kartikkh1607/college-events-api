@@ -78,7 +78,7 @@ security or availability.
 | When it becomes the right choice | — | When the API must reach a private database or an on-premises network |
 
 Security here comes from IAM (least-privilege roles per function), KMS encryption and TLS rather
-than network isolation. Checkov's `CKV_AWS_117` (Lambda in VPC) is skipped in `.checkov.yaml` for
+than network isolation. Checkov's `CKV_AWS_117` (Lambda in VPC) is skipped on each function (`Metadata: checkov: skip:` in `template.yaml`) for
 this reason.
 
 ### Mapping to the AWS Well-Architected pillars
@@ -99,7 +99,7 @@ this reason.
 ├── template.yaml            # SAM: API, Lambdas, DynamoDB, secret, KMS key, alarms, dashboard, canary
 ├── pipeline/pipeline.yaml   # CloudFormation: CodePipeline (dev → approval → prod), CodeBuild, IAM roles, artifact bucket
 ├── buildspec.yml            # CodeBuild steps: lint → bandit → checkov → test → sam build → sam package
-├── .checkov.yaml            # checkov settings + every skipped check with its reason
+├── .checkov.yaml            # checkov settings (skips live on each resource's Metadata)
 ├── src/events/app.py        # API handlers (read_handler, write_handler)
 ├── src/hooks/hooks.py       # CodeDeploy pre-traffic hook
 ├── tests/unit/test_app.py   # pytest unit tests (run in the pipeline)
@@ -149,7 +149,7 @@ reaches prod only when someone approves it.
 The functions do not use reserved concurrency. The project account's Lambda concurrency limit is
 10, and AWS always keeps 10 executions unreserved, so nothing can be reserved. API Gateway
 throttling per environment (dev 10 rps, prod 50 rps) caps the load instead. checkov's
-`CKV_AWS_115` is skipped in `.checkov.yaml` for this reason.
+`CKV_AWS_115` is skipped on each function's `Metadata` for this reason.
 
 ## 6. Deployment strategy
 
@@ -179,7 +179,7 @@ Artifacts are versioned as Lambda versions and as packaged templates stored per 
 - **Known limitation, inline policies:** the deploy role still needs `iam:PutRolePolicy` on `college-events-api-dev-*` / `-prod-*` roles, because SAM writes each function's permissions as inline policies. IAM cannot limit what an inline policy contains, so anyone who can change the template that the pipeline deploys (in practice, anyone who can push to `main`) could give an app role broader permissions. A **permissions boundary** would close this gap: the deploy role would be allowed to create and change app roles only if they carry a fixed boundary policy (`iam:PermissionsBoundary` condition), and the boundary caps what those roles can ever do (for example only this stack's table, secret, key and logs), whatever inline policy is added. It was left out to keep the coursework template simple; until then, every change to `main` should go through a reviewed pull request.
 - No credentials in code: GitHub access uses an AWS CodeConnections connection, and the admin token is generated inside Secrets Manager.
 - Encryption: TLS on the API. One customer-managed KMS key per stack (rotation on, 7-day deletion window) encrypts DynamoDB, the secret, the SNS topic and every CloudWatch log group. The key policy lets CloudWatch Logs use it only for this stack's log groups (encryption-context condition) lets CloudWatch alarms publish to the encrypted topic, and lets the pipeline's deploy role manage the key. The key policy is used instead of a tag condition because tags on a new key can take up to 5 minutes to count for KMS authorization, which made the first deploy fail with AccessDenied. A local `sam deploy` leaves `DeployRoleArn` empty and the statement is left out. The S3 artifact bucket is encrypted, blocks public access and denies non-TLS requests.
-- Security scanning in every build: `bandit -r src` (Python) and `checkov` (both templates) fail the build on any finding. Accepted exceptions are listed with a reason in `.checkov.yaml`.
+- Security scanning in every build: `bandit -r src` (Python) and `checkov` (both templates) fail the build on any finding. Accepted exceptions are skipped per resource, with a reason, in that resource's `Metadata: checkov: skip:` (no repo-wide skip list), so a new resource with the same issue still fails the build.
 - Input validation on every write, constant-time token comparison, and API throttling.
 
 ## 8. Monitoring
@@ -214,7 +214,7 @@ few US dollars at most, mostly covered by the Free Tier.
 | AWS services (12) | API Gateway, Lambda, DynamoDB, Secrets Manager, **KMS**, CodePipeline, CodeBuild, CodeDeploy, CloudFormation, CloudWatch, SNS, X-Ray, S3 (`template.yaml`, `pipeline/pipeline.yaml`) |
 | IaC and automation (10) | Both templates; per-environment `Mappings`; one template deployed as two stacks; nothing is created by hand except approving the GitHub connection |
 | CI/CD and deployment (10) | `buildspec.yml` (lint, bandit, checkov, pytest), pipeline with Deploy-Dev → Manual Approval → Deploy-Prod, canary + automatic rollback (`docs/demo-runbook.md`) |
-| Security (8) | Section 7: customer-managed KMS key per stack, `kms:ViaService`-scoped Lambda grants, deploy role without `service:*`, security scanning gate, `.checkov.yaml` with justified skips |
+| Security (8) | Section 7: customer-managed KMS key per stack, `kms:ViaService`-scoped Lambda grants, deploy role without `service:*`, security scanning gate, per-resource checkov skips with reasons |
 | Monitoring (7) | Alarms + dashboard per stack in `template.yaml`, encrypted SNS alerts, rollback demo |
 | Cost and hygiene (3) | `docs/cost-estimate.md` (incl. KMS ≈ $1/key/month), "Why no VPC" cost row, tags, per-env log retention, `scripts/cleanup.sh all` |
 | Docs and Git (5) | This README, Conventional Commit history, `feature/*` branches merged through pull requests |

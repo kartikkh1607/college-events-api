@@ -34,6 +34,20 @@ Resources:
 
   ArtifactBucket:
     Type: AWS::S3::Bucket
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_18
+            comment: >-
+              The bucket only holds short-lived build outputs (expire after 14 days), is private and
+              denies non-TLS access. Access logging would need a second bucket to store and clean up.
+              Management actions on the bucket are already recorded by CloudTrail.
+          - id: CKV_AWS_21
+            comment: >-
+              Each build writes to a new immutable path (sam/<commit-sha>/ and CodePipeline's own
+              per-execution keys), so nothing is overwritten and there is nothing to roll back to.
+              Releases are versioned as Lambda versions and git commits. Versioning would also keep
+              deleted objects and block "cleanup.sh all" from emptying and deleting the bucket.
     Properties:
       BucketEncryption:
         ServerSideEncryptionConfiguration:

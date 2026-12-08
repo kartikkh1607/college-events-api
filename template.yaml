@@ -210,6 +210,28 @@ Resources:
   # ------------------------------------------------------------- functions
   EventsReadFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_116
+            comment: >-
+              A DLQ only receives events from ASYNCHRONOUS invocations. This function is invoked
+              synchronously by API Gateway, so the client gets the error response directly.
+          - id: CKV_AWS_117
+            comment: >-
+              Reaches only AWS public endpoints (DynamoDB, Secrets Manager, CodeDeploy, Lambda) over TLS
+              with IAM auth; there are no private resources (RDS, EC2). A VPC would need a NAT gateway
+              (~$35/month) or VPC endpoints and add no protection. See README "Why no VPC".
+          - id: CKV_AWS_173
+            comment: >-
+              The environment variables hold no secrets: TABLE_NAME and APP_ENV. Lambda already encrypts them at rest
+              with an AWS-managed key. Secret values live in Secrets Manager, encrypted with the
+              stack's customer-managed key.
+          - id: CKV_AWS_115
+            comment: >-
+              The account's Lambda concurrency limit is 10 and AWS always keeps 10 unreserved, so no
+              function can reserve any. Load is capped per environment by API Gateway throttling
+              (dev 10 rps, prod 50 rps), which stops a traffic spike from reaching Lambda.
     Properties:
       Description: Read routes - health, list events, get event
       CodeUri: src/events/
@@ -246,6 +268,28 @@ Resources:
 
   EventsWriteFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_116
+            comment: >-
+              A DLQ only receives events from ASYNCHRONOUS invocations. This function is invoked
+              synchronously by API Gateway, so the client gets the error response directly.
+          - id: CKV_AWS_117
+            comment: >-
+              Reaches only AWS public endpoints (DynamoDB, Secrets Manager, CodeDeploy, Lambda) over TLS
+              with IAM auth; there are no private resources (RDS, EC2). A VPC would need a NAT gateway
+              (~$35/month) or VPC endpoints and add no protection. See README "Why no VPC".
+          - id: CKV_AWS_173
+            comment: >-
+              The environment variables hold no secrets: TABLE_NAME, APP_ENV and ADMIN_SECRET_ARN (an ARN, not the value). Lambda already encrypts them at rest
+              with an AWS-managed key. Secret values live in Secrets Manager, encrypted with the
+              stack's customer-managed key.
+          - id: CKV_AWS_115
+            comment: >-
+              The account's Lambda concurrency limit is 10 and AWS always keeps 10 unreserved, so no
+              function can reserve any. Load is capped per environment by API Gateway throttling
+              (dev 10 rps, prod 50 rps), which stops a traffic spike from reaching Lambda.
     Properties:
       Description: Write route - create event (needs admin token)
       CodeUri: src/events/
@@ -282,6 +326,28 @@ Resources:
   # CodeDeploy may only invoke hook functions whose name starts with "CodeDeployHook_"
   PreTrafficHookFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_116
+            comment: >-
+              A DLQ only receives events from ASYNCHRONOUS invocations. The hook is invoked by
+              CodeDeploy, which marks the deployment failed (and rolls back) if the hook errors.
+          - id: CKV_AWS_117
+            comment: >-
+              Reaches only AWS public endpoints (DynamoDB, Secrets Manager, CodeDeploy, Lambda) over TLS
+              with IAM auth; there are no private resources (RDS, EC2). A VPC would need a NAT gateway
+              (~$35/month) or VPC endpoints and add no protection. See README "Why no VPC".
+          - id: CKV_AWS_173
+            comment: >-
+              The environment variables hold no secrets: TABLE_NAME, APP_ENV and NEW_VERSION (a version ARN). Lambda already encrypts them at rest
+              with an AWS-managed key. Secret values live in Secrets Manager, encrypted with the
+              stack's customer-managed key.
+          - id: CKV_AWS_115
+            comment: >-
+              The account's Lambda concurrency limit is 10 and AWS always keeps 10 unreserved, so no
+              function can reserve any. Load is capped per environment by API Gateway throttling
+              (dev 10 rps, prod 50 rps), which stops a traffic spike from reaching Lambda.
     Properties:
       FunctionName: !Sub "CodeDeployHook_${AWS::StackName}-pre"
       Description: Smoke-tests the new read version before any traffic shifts

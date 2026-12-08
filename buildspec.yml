@@ -24,7 +24,7 @@ phases:
       # Security gate: both scanners exit non-zero on any finding, which fails the build.
       - echo "Security scan - Python code (bandit)"
       - bandit -r src
-      - echo "Security scan - CloudFormation templates (checkov, skips in .checkov.yaml)"
+      - echo "Security scan - CloudFormation templates (checkov, per-resource skips in Metadata)"
       - checkov -f template.yaml -f pipeline/pipeline.yaml --framework cloudformation
       - echo "Running unit tests"
       - python -m pytest -q --junitxml=reports/unit.xml

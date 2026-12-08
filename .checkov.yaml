@@ -1,37 +1,11 @@
 # checkov configuration, loaded automatically from the repo root by
 #   checkov -f template.yaml -f pipeline/pipeline.yaml --framework cloudformation
-# The build fails on any failed check that is not listed here.
-# Every skip below is a deliberate, reviewed decision with its reason.
+# The build fails on any failed check.
+# There is no repo-wide skip list: every accepted finding is skipped on the one resource it
+# applies to, with its reason, in that resource's Metadata (checkov: skip: - id / comment).
+#   template.yaml          EventsReadFunction, EventsWriteFunction, PreTrafficHookFunction
+#                          (CKV_AWS_115, CKV_AWS_116, CKV_AWS_117, CKV_AWS_173)
+#   pipeline/pipeline.yaml ArtifactBucket (CKV_AWS_18, CKV_AWS_21)
+# A new resource that fails one of these checks therefore fails the build until it is fixed
+# or gets its own reviewed skip.
 compact: true
-skip-check:
-  # Lambda dead-letter queue (EventsReadFunction, EventsWriteFunction, PreTrafficHookFunction).
-  # A DLQ only receives events from ASYNCHRONOUS invocations. The API functions are invoked
-  # synchronously by API Gateway (the client gets the error response directly), and the hook is
-  # invoked synchronously by CodeDeploy, which marks the deployment failed if it errors.
-  - CKV_AWS_116
-  # Lambda inside a VPC (all 3 functions).
-  # The functions reach only AWS public endpoints (DynamoDB, Secrets Manager, CodeDeploy, Lambda)
-  # over TLS with IAM auth; there are no private resources (RDS, EC2). A VPC would need a NAT
-  # gateway (~$35/month) or VPC endpoints and add no protection. See README "Why no VPC".
-  - CKV_AWS_117
-  # Lambda environment variables encrypted with a customer-managed key (all 3 functions).
-  # The variables hold no secrets: TABLE_NAME, APP_ENV, ADMIN_SECRET_ARN (an ARN, not the value)
-  # and NEW_VERSION. Lambda already encrypts them at rest with an AWS-managed key. The secret
-  # value itself lives in Secrets Manager, encrypted with the stack's customer-managed key.
-  - CKV_AWS_173
-  # Lambda reserved concurrency (all 3 functions).
-  # The account's Lambda concurrency limit is 10, and AWS always keeps 10 unreserved, so no
-  # function can reserve any. Load is already capped per environment by API Gateway throttling
-  # (dev 10 rps, prod 50 rps), which is what stops a traffic spike from reaching Lambda.
-  - CKV_AWS_115
-  # S3 access logging on the pipeline artifact bucket.
-  # The bucket only holds short-lived build outputs (expire after 14 days), is private, and denies
-  # non-TLS access. Access logging would need a second bucket to store and clean up. Management
-  # actions on the bucket are already recorded by CloudTrail.
-  - CKV_AWS_18
-  # S3 versioning on the pipeline artifact bucket.
-  # Each build writes to a new immutable path (sam/<commit-sha>/ and CodePipeline's own
-  # per-execution keys), so nothing is overwritten and there is nothing to roll back to.
-  # Releases are versioned as Lambda versions and git commits. Versioning would also keep
-  # deleted objects and block "cleanup.sh all" from emptying and deleting the bucket.
-  - CKV_AWS_21
