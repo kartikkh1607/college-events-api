@@ -1,0 +1,188 @@
+"""College Events API - Lambda handlers.
+
+Two functions share this file but get different IAM roles (least privilege):
+  * read_handler  -> GET /health, GET /events, GET /events/{id}   (read-only on DynamoDB)
+  * write_handler -> POST /events                                   (write-only + reads one secret)
+"""
+
+import base64
+import hmac
+import json
+import logging
+import os
+import re
+import time
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import boto3
+from botocore.exceptions import ClientError
+
+APP_VERSION = "1.0.0"
+
+# Flip to True ONLY for the rollback demo (see docs/demo-runbook.md).
+# It breaks GET /events but leaves /health working, so the pre-traffic
+# hook passes and the CloudWatch alarm is what catches the bad release.
+SIMULATE_FAILURE = False
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+_table = None
+_secrets_client = None
+_token_cache = {"value": None, "expires": 0.0}
+TOKEN_TTL_SECONDS = 300
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+# ---------------------------------------------------------------- helpers
+def table():
+    global _table
+    if _table is None:
+        _table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+    return _table
+
+
+def _json_default(value):
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    raise TypeError(f"Not serialisable: {type(value)}")
+
+
+def response(status, body):
+    return {
+        "statusCode": status,
+        "headers": {"Content-Type": "application/json", "X-App-Version": APP_VERSION},
+        "body": json.dumps(body, default=_json_default),
+    }
+
+
+def _log(event, status, started):
+    logger.info(json.dumps({
+        "route": event.get("routeKey"),
+        "status": status,
+        "duration_ms": round((time.time() - started) * 1000, 1),
+        "version": APP_VERSION,
+        "request_id": event.get("requestContext", {}).get("requestId"),
+    }))
+
+
+def _admin_token():
+    """Read the admin token from Secrets Manager (cached for 5 minutes)."""
+    global _secrets_client
+    now = time.time()
+    if _token_cache["value"] and now < _token_cache["expires"]:
+        return _token_cache["value"]
+    if _secrets_client is None:
+        _secrets_client = boto3.client("secretsmanager")
+    secret = _secrets_client.get_secret_value(SecretId=os.environ["ADMIN_SECRET_ARN"])
+    _token_cache.update(value=secret["SecretString"], expires=now + TOKEN_TTL_SECONDS)
+    return _token_cache["value"]
+
+
+def _body(event):
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8")
+    return json.loads(raw) if raw else {}
+
+
+def validate_event(payload):
+    """Return (clean_item, errors). Pure function, so it is easy to unit test."""
+    errors = []
+    if not isinstance(payload, dict):
+        return None, ["Body must be a JSON object"]
+
+    title = payload.get("title")
+    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 100:
+        errors.append("title is required (1-100 characters)")
+
+    date = payload.get("date")
+    if not isinstance(date, str) or not DATE_RE.match(date):
+        errors.append("date is required in YYYY-MM-DD format")
+    else:
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except ValueError:
+            errors.append("date is not a real calendar date")
+
+    venue = payload.get("venue", "TBA")
+    if not isinstance(venue, str) or len(venue) > 100:
+        errors.append("venue must be text (max 100 characters)")
+
+    capacity = payload.get("capacity", 100)
+    if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= 10000:
+        errors.append("capacity must be a whole number between 1 and 10000")
+
+    if errors:
+        return None, errors
+    return {
+        "title": title.strip(),
+        "date": date,
+        "venue": venue.strip() or "TBA",
+        "capacity": capacity,
+    }, []
+
+
+# --------------------------------------------------------------- handlers
+def read_handler(event, context):
+    started = time.time()
+    route = event.get("routeKey", "")
+
+    if route == "GET /health":
+        result = response(200, {"status": "ok", "version": APP_VERSION})
+
+    elif route == "GET /events":
+        if SIMULATE_FAILURE:
+            raise RuntimeError("Simulated bug in this release (rollback demo)")
+        items = table().scan(Limit=50).get("Items", [])
+        items.sort(key=lambda i: i.get("date", ""))
+        result = response(200, {"count": len(items), "events": items})
+
+    elif route == "GET /events/{id}":
+        event_id = (event.get("pathParameters") or {}).get("id", "")
+        item = table().get_item(Key={"id": event_id}).get("Item")
+        result = response(200, item) if item else response(404, {"message": "Event not found"})
+
+    else:
+        result = response(404, {"message": "Route not found"})
+
+    _log(event, result["statusCode"], started)
+    return result
+
+
+def write_handler(event, context):
+    started = time.time()
+    if event.get("routeKey") != "POST /events":
+        return response(404, {"message": "Route not found"})
+
+    supplied = (event.get("headers") or {}).get("x-admin-token", "")
+    if not supplied or not hmac.compare_digest(supplied, _admin_token()):
+        result = response(401, {"message": "Missing or invalid x-admin-token header"})
+        _log(event, result["statusCode"], started)
+        return result
+
+    try:
+        payload = _body(event)
+    except (ValueError, UnicodeDecodeError):
+        return response(400, {"message": "Body must be valid JSON"})
+
+    item, errors = validate_event(payload)
+    if errors:
+        result = response(400, {"message": "Validation failed", "errors": errors})
+        _log(event, result["statusCode"], started)
+        return result
+
+    item["id"] = str(uuid.uuid4())
+    item["created_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        table().put_item(Item=item, ConditionExpression="attribute_not_exists(id)")
+    except ClientError as err:
+        logger.error("put_item failed: %s", err.response["Error"]["Code"])
+        raise
+
+    result = response(201, item)
+    _log(event, result["statusCode"], started)
+    return result
