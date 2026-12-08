@@ -395,8 +395,6 @@ Resources:
                   - iam:TagRole
                   - iam:UntagRole
                   - iam:UpdateAssumeRolePolicy
-                  - iam:AttachRolePolicy
-                  - iam:DetachRolePolicy
                   - iam:PutRolePolicy
                   - iam:GetRolePolicy
                   - iam:DeleteRolePolicy
@@ -405,6 +403,22 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-dev-*"
                   - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-prod-*"
+              # Only the AWS managed policies SAM attaches to this app's roles, so the deploy
+              # role cannot attach AdministratorAccess (or any other policy) to an app role.
+              # Function roles: basic logging + X-Ray (Tracing: Active). SAM's
+              # CodeDeployServiceRole: the CodeDeploy-for-Lambda policy (see README).
+              - Sid: AttachOnlySamManagedPolicies
+                Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-dev-*"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppStackName}-prod-*"
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN:
+                      - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+                      - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess"
+                      - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSCodeDeployRoleForLambda"
               # App roles may only be handed to Lambda (functions) and CodeDeploy (canary).
               - Sid: PassAppRolesToLambdaAndCodeDeployOnly
                 Effect: Allow

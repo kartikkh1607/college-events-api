@@ -125,6 +125,17 @@ pipeline's key. A few calls (for example `logs:CreateLogDelivery` for API access
 do not support resource-level permissions, so they stay on `Resource: "*"` in their own,
 commented statements. checkov's IAM checks (`CKV_AWS_108`–`111`) now pass without any skip.
 
+**Could the deploy role be used to escalate privileges?**
+Partly closed. `iam:AttachRolePolicy` has an `iam:PolicyARN` condition, so it can attach only the
+three managed policies SAM uses: `AWSLambdaBasicExecutionRole`, `AWSXrayWriteOnlyAccess` and
+`AWSCodeDeployRoleForLambda`, never `AdministratorAccess`. The known limitation is
+`iam:PutRolePolicy`: SAM writes each function's permissions as an inline policy, and IAM cannot
+restrict what an inline policy says. Someone who can change the template on `main` could give an app
+role more access. The fix is a **permissions boundary**: allow role creation only when a fixed
+boundary policy is attached (`iam:PermissionsBoundary` condition). The boundary is the upper limit
+for the role, so even a broad inline policy cannot go beyond this stack's own resources. I did not add
+one to keep the template simple; until then, changes to `main` should go through a reviewed pull request.
+
 **Encryption?**
 In transit: HTTPS only (API Gateway), and the artifact bucket denies non-TLS requests.
 At rest: one **customer-managed KMS key per stack** encrypts DynamoDB, the Secrets Manager secret,
