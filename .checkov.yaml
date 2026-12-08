@@ -19,6 +19,11 @@ skip-check:
   # and NEW_VERSION. Lambda already encrypts them at rest with an AWS-managed key. The secret
   # value itself lives in Secrets Manager, encrypted with the stack's customer-managed key.
   - CKV_AWS_173
+  # Lambda reserved concurrency (all 3 functions).
+  # The account's Lambda concurrency limit is 10, and AWS always keeps 10 unreserved, so no
+  # function can reserve any. Load is already capped per environment by API Gateway throttling
+  # (dev 10 rps, prod 50 rps), which is what stops a traffic spike from reaching Lambda.
+  - CKV_AWS_115
   # S3 access logging on the pipeline artifact bucket.
   # The bucket only holds short-lived build outputs (expire after 14 days), is private, and denies
   # non-TLS access. Access logging would need a second bucket to store and clean up. Management

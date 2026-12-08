@@ -24,14 +24,10 @@ Mappings:
       ThrottleRate: 10
       ThrottleBurst: 20
       LogRetentionDays: 7
-      ReadConcurrency: 5
-      WriteConcurrency: 2
     prod:
       ThrottleRate: 50
       ThrottleBurst: 100
       LogRetentionDays: 30
-      ReadConcurrency: 20
-      WriteConcurrency: 5
 
 Globals:
   Function:
@@ -172,7 +168,6 @@ Resources:
       CodeUri: src/events/
       Handler: app.read_handler
       AutoPublishAlias: live
-      ReservedConcurrentExecutions: !FindInMap [EnvConfig, !Ref Environment, ReadConcurrency]
       DeploymentPreference:
         Type: Canary10Percent5Minutes
         Alarms:
@@ -209,7 +204,6 @@ Resources:
       CodeUri: src/events/
       Handler: app.write_handler
       AutoPublishAlias: live
-      ReservedConcurrentExecutions: !FindInMap [EnvConfig, !Ref Environment, WriteConcurrency]
       DeploymentPreference:
         Type: Canary10Percent5Minutes
         Alarms:
@@ -247,7 +241,6 @@ Resources:
       CodeUri: src/hooks/
       Handler: hooks.pre_traffic_handler
       Timeout: 30
-      ReservedConcurrentExecutions: 1   # runs once per deployment
       DeploymentPreference:
         Enabled: false
       Environment:

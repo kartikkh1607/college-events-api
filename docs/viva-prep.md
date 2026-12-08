@@ -48,7 +48,7 @@ never sees the change. The approval adds a human check (smoke test, dashboard) b
 
 **How do dev and prod differ?**
 Same template, different `Environment` parameter. The `Mappings` section gives prod higher API
-throttling (50 vs 10 rps), more reserved concurrency and longer log retention (30 vs 7 days). Each
+throttling (50 vs 10 rps) and longer log retention (30 vs 7 days). Each
 stack has its own table, secret, KMS key, alarms and dashboard.
 
 **What happens to the buggy release in your demo?**
@@ -170,10 +170,12 @@ It scales with requests. At about 1 million requests per month the API, Lambda a
 cost only a few dollars, because nothing runs while idle. The fixed costs are small: KMS about $1 per
 key per month, Secrets Manager $0.40 per secret, alarms $0.10 each.
 
-**Why reserved concurrency?**
-It caps how many copies of each function can run at once (dev 5/2, prod 20/5). A traffic spike or
-a bug in a retry loop cannot use up the account's whole Lambda concurrency or run up a large bill,
-and the write function cannot hammer DynamoDB.
+**Why no reserved concurrency? checkov asks for it.**
+Reserved concurrency would cap how many copies of each function run at once. But my account's
+Lambda concurrency limit is 10, and AWS always keeps 10 unreserved, so nothing can be reserved:
+the deploy would fail. Instead, API Gateway throttling per environment (dev 10 rps, prod 50 rps)
+caps the load before it reaches Lambda; extra requests get HTTP 429. I skipped `CKV_AWS_115`
+in `.checkov.yaml` with that reason. With a higher quota I would add reservations back.
 
 ## SAA-C03 style quick checks
 

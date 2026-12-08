@@ -34,7 +34,7 @@ in ap-south-1. See "Why no VPC" in the README.
 - Everything is pay-per-request. There are no EC2 instances, load balancers or NAT gateways that charge by the hour.
 - Lambda uses arm64 (cheaper per GB-second than x86) at 128 MB.
 - Log retention is 7 days in dev and 30 days in prod (set in the template's `Mappings`), and pipeline artifacts expire after 14 days.
-- Reserved concurrency caps how many copies of each function can run at once, which limits runaway cost.
+- API Gateway throttling (dev 10 rps, prod 50 rps) caps how many requests reach Lambda, which limits runaway cost.
 - Dev and prod come from one template, so the second environment adds only small fixed costs (KMS key, secret, alarms).
 - All resources carry `Project`, `UseCase` and `Environment` tags for cost tracking.
 - An AWS Budget alert is set before deployment.
