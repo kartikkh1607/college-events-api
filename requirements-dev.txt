@@ -1,3 +1,5 @@
 pytest==8.3.4
 boto3>=1.35
 cfn-lint>=1.20
+bandit==1.9.4
+# checkov (3.2.459) is installed in its own virtualenv by buildspec.yml

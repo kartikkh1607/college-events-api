@@ -1,16 +1,31 @@
 version: 0.2
 
+env:
+  variables:
+    # checkov: do not call the Bridgecrew/Prisma platform for guideline mappings (offline scan)
+    BC_SKIP_MAPPING: "TRUE"
+    CHECKOV_VERSION: "3.2.459"
+
 phases:
   install:
     runtime-versions:
       python: 3.12
     commands:
       - pip install --quiet -r requirements-dev.txt
+      # checkov has many pinned dependencies, so it gets its own virtualenv to avoid
+      # changing libraries that cfn-lint or the SAM CLI rely on.
+      - python -m venv /opt/checkov && /opt/checkov/bin/pip install --quiet "checkov==${CHECKOV_VERSION}"
+      - ln -sf /opt/checkov/bin/checkov /usr/local/bin/checkov && checkov --version
       - sam --version || pip install --quiet aws-sam-cli
   pre_build:
     commands:
       - echo "Linting CloudFormation/SAM templates"
       - cfn-lint template.yaml pipeline/pipeline.yaml
+      # Security gate: both scanners exit non-zero on any finding, which fails the build.
+      - echo "Security scan - Python code (bandit)"
+      - bandit -r src
+      - echo "Security scan - CloudFormation templates (checkov, skips in .checkov.yaml)"
+      - checkov -f template.yaml -f pipeline/pipeline.yaml --framework cloudformation
       - echo "Running unit tests"
       - python -m pytest -q --junitxml=reports/unit.xml
   build:
