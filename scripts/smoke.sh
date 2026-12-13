@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Quick end-to-end check of a deployed API: health, auth, create, list, get.
+# Quick end-to-end check of a deployed API: health, auth, create, list, get,
+# update, delete, and get-after-delete (404).
 # Usage: ./scripts/smoke.sh [STAGE]   STAGE = dev (default) | prod
 set -euo pipefail
 
@@ -27,3 +28,10 @@ echo "$CREATED"
 ID="$(echo "$CREATED" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
 echo "--- GET /events";        curl -s "$API/events"; echo
 echo "--- GET /events/$ID";    curl -s "$API/events/$ID"; echo
+echo "--- PUT /events/$ID"
+curl -s -X PUT "$API/events/$ID" -H "Content-Type: application/json" -H "x-admin-token: $TOKEN" \
+  -d '{"title":"Tech Fest Hackathon Finals","date":"2027-02-15","venue":"Open Air Theatre","capacity":350}'; echo
+echo "--- DELETE /events/$ID (expect 204)"
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE "$API/events/$ID" -H "x-admin-token: $TOKEN"
+echo "--- GET /events/$ID after delete (expect 404)"
+curl -s -o /dev/null -w "%{http_code}\n" "$API/events/$ID"
