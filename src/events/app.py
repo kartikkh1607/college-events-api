@@ -2,7 +2,8 @@
 
 Two functions share this file but get different IAM roles (least privilege):
   * read_handler  -> GET /health, GET /events, GET /events/{id}   (read-only on DynamoDB)
-  * write_handler -> POST /events                                   (write-only + reads one secret)
+  * write_handler -> POST /events, PUT /events/{id}, DELETE /events/{id}
+                     (write/delete only + reads one secret)
 """
 
 import base64
@@ -19,7 +20,7 @@ from decimal import Decimal
 import boto3
 from botocore.exceptions import ClientError
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 # Flip to True ONLY for the rollback demo (see docs/demo-runbook.md).
 # It breaks GET /events but leaves /health working, so the pre-traffic
@@ -58,6 +59,15 @@ def response(status, body):
         "headers": {"Content-Type": "application/json", "X-App-Version": APP_VERSION},
         "body": json.dumps(body, default=_json_default),
     }
+
+
+def no_content():
+    """204 response: no body, but the same version header as every other response."""
+    return {"statusCode": 204, "headers": {"X-App-Version": APP_VERSION}, "body": ""}
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _log(event, status, started):
@@ -169,38 +179,89 @@ def read_handler(event, context):
     return result
 
 
+WRITE_ROUTES = ("POST /events", "PUT /events/{id}", "DELETE /events/{id}")
+NOT_FOUND = {"message": "Event not found"}
+
+
 def write_handler(event, context):
     started = time.time()
-    if event.get("routeKey") != "POST /events":
+    result = _write(event)
+    _log(event, result["statusCode"], started)
+    return result
+
+
+def _write(event):
+    """Route a write request. Every return value goes through write_handler's single exit."""
+    route = event.get("routeKey", "")
+    if route not in WRITE_ROUTES:
         return response(404, {"message": "Route not found"})
 
     supplied = (event.get("headers") or {}).get("x-admin-token", "")
     if not supplied or not hmac.compare_digest(supplied, _admin_token()):
-        result = response(401, {"message": "Missing or invalid x-admin-token header"})
-        _log(event, result["statusCode"], started)
-        return result
+        return response(401, {"message": "Missing or invalid x-admin-token header"})
+
+    event_id = (event.get("pathParameters") or {}).get("id", "")
+    if route != "POST /events" and not event_id:
+        return response(404, NOT_FOUND)
+
+    if route == "DELETE /events/{id}":
+        return _delete_event(event_id)
 
     try:
         payload = _body(event)
     except (ValueError, UnicodeDecodeError):
-        result = response(400, {"message": "Body must be valid JSON"})
-        _log(event, result["statusCode"], started)
-        return result
+        return response(400, {"message": "Body must be valid JSON"})
 
     item, errors = validate_event(payload)
     if errors:
-        result = response(400, {"message": "Validation failed", "errors": errors})
-        _log(event, result["statusCode"], started)
-        return result
+        return response(400, {"message": "Validation failed", "errors": errors})
 
+    if route == "POST /events":
+        return _create_event(item)
+    return _update_event(event_id, item)
+
+
+def _create_event(item):
     item["id"] = str(uuid.uuid4())
-    item["created_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    item["created_at"] = _now()
     try:
         table().put_item(Item=item, ConditionExpression="attribute_not_exists(id)")
     except ClientError as err:
         logger.error("put_item failed: %s", err.response["Error"]["Code"])
         raise
+    return response(201, item)
 
-    result = response(201, item)
-    _log(event, result["statusCode"], started)
-    return result
+
+def _update_event(event_id, item):
+    """PUT is a full replace of the editable fields. id and created_at are kept.
+
+    The condition makes sure PUT never creates an event: a missing id is a 404.
+    Attribute names go through placeholders because "date" is a DynamoDB reserved word.
+    """
+    fields = {**item, "updated_at": _now()}
+    try:
+        result = table().update_item(
+            Key={"id": event_id},
+            UpdateExpression="SET " + ", ".join(f"#{k} = :{k}" for k in fields),
+            ConditionExpression="attribute_exists(id)",
+            ExpressionAttributeNames={f"#{k}": k for k in fields},
+            ExpressionAttributeValues={f":{k}": v for k, v in fields.items()},
+            ReturnValues="ALL_NEW",
+        )
+    except ClientError as err:
+        if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return response(404, NOT_FOUND)
+        logger.error("update_item failed: %s", err.response["Error"]["Code"])
+        raise
+    return response(200, result["Attributes"])
+
+
+def _delete_event(event_id):
+    try:
+        table().delete_item(Key={"id": event_id}, ConditionExpression="attribute_exists(id)")
+    except ClientError as err:
+        if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return response(404, NOT_FOUND)
+        logger.error("delete_item failed: %s", err.response["Error"]["Code"])
+        raise
+    return no_content()
