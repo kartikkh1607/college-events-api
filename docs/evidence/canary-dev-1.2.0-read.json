@@ -1,0 +1,45 @@
+{
+    "deploymentInfo": {
+        "applicationName": "college-events-api-dev-ServerlessDeploymentApplication-eJ1n7bNQOt9b",
+        "deploymentGroupName": "college-events-api-dev-EventsReadFunctionDeploymentGroup-h2nRgdB7UY7C",
+        "deploymentConfigName": "CodeDeployDefault.LambdaCanary10Percent5Minutes",
+        "deploymentId": "d-5A4S0117M",
+        "revision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "2d0bd6318318b9e95408de58e6ccc3e744485eb0dd4ef0c68088410bcac2448a"
+            }
+        },
+        "status": "Succeeded",
+        "createTime": "2026-12-13T19:19:46.402000+05:30",
+        "completeTime": "2026-12-13T19:24:49.481000+05:30",
+        "deploymentOverview": {
+            "Pending": 0,
+            "InProgress": 0,
+            "Succeeded": 1,
+            "Failed": 0,
+            "Skipped": 0,
+            "Ready": 0
+        },
+        "description": "CloudFormation Deployment - arn:aws:cloudformation:ap-south-1:<account-id>:stack/college-events-api-dev/be4cadc0-f6f6-11f1-9e35-06fffd07e5eb - 6735d467-9740-4c78-ae00-a2bf6711e261",
+        "creator": "user",
+        "ignoreApplicationStopFailures": false,
+        "autoRollbackConfiguration": {
+            "enabled": true,
+            "events": [
+                "DEPLOYMENT_FAILURE",
+                "DEPLOYMENT_STOP_ON_REQUEST",
+                "DEPLOYMENT_STOP_ON_ALARM"
+            ]
+        },
+        "updateOutdatedInstancesOnly": false,
+        "deploymentStyle": {
+            "deploymentType": "BLUE_GREEN",
+            "deploymentOption": "WITH_TRAFFIC_CONTROL"
+        },
+        "instanceTerminationWaitTimeStarted": false,
+        "fileExistsBehavior": "DISALLOW",
+        "deploymentStatusMessages": [],
+        "computePlatform": "Lambda"
+    }
+}

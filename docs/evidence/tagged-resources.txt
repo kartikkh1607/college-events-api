@@ -5,8 +5,11 @@
 +-------------+--------------------------------------------------------------------------------------------------------------------------+----------+
 |  None       |  arn:aws:apigateway:ap-south-1::/apis/u6je70zvq0/stages/$default                                                         |  UC06    |
 |  dev        |  arn:aws:lambda:ap-south-1:<account-id>:function:college-events-api-dev-EventsWriteFunction-rbwaKKCfffxu                 |  UC06    |
+|  prod       |  arn:aws:lambda:ap-south-1:<account-id>:function:college-events-api-prod-EventsReadFunction-j5FEnJ97mV4U                 |  UC06    |
 |  None       |  arn:aws:codebuild:ap-south-1:<account-id>:project/college-events-api-build                                              |  UC06    |
 |  dev        |  arn:aws:dynamodb:ap-south-1:<account-id>:table/college-events-api-dev-EventsTable-CMGI9P7CJAMM                          |  UC06    |
+|  prod       |  arn:aws:dynamodb:ap-south-1:<account-id>:table/college-events-api-prod-EventsTable-101FYSEVV2KYN                        |  UC06    |
+|  prod       |  arn:aws:lambda:ap-south-1:<account-id>:function:CodeDeployHook_college-events-api-prod-pre                              |  UC06    |
 |  None       |  arn:aws:logs:ap-south-1:<account-id>:log-group:/aws/codebuild/college-events-api-build                                  |  UC06    |
 |  None       |  arn:aws:s3:::college-events-api-pipeline-artifactbucket-pfivhtafmiwt                                                    |  UC06    |
 |  None       |  arn:aws:sns:ap-south-1:<account-id>:college-events-api-dev-AlertsTopic-mLf8B9PXnY5l                                     |  None    |
@@ -16,10 +19,16 @@
 |  None       |  arn:aws:cloudformation:ap-south-1:<account-id>:stack/college-events-api-pipeline/87dd8850-f303-11f1-bee8-02ffec961df5   |  UC06    |
 |  None       |  arn:aws:codepipeline:ap-south-1:<account-id>:college-events-api-pipeline                                                |  UC06    |
 |  dev        |  arn:aws:kms:ap-south-1:<account-id>:key/8a54448f-e466-4de5-abce-08cc2fc5dae0                                            |  UC06    |
+|  None       |  arn:aws:apigateway:ap-south-1::/apis/xq4muoin3c                                                                         |  UC06    |
 |  dev        |  arn:aws:kms:ap-south-1:<account-id>:key/287ffcc0-3d94-47dc-99b9-c4c62ffe4a42                                            |  UC06    |
+|  prod       |  arn:aws:kms:ap-south-1:<account-id>:key/8ae97c14-182b-4067-a68b-b8910f2fd1d6                                            |  UC06    |
 |  dev        |  arn:aws:kms:ap-south-1:<account-id>:key/7abfe943-a753-44fc-a32f-627624358eec                                            |  UC06    |
 |  dev        |  arn:aws:lambda:ap-south-1:<account-id>:function:CodeDeployHook_college-events-api-dev-pre                               |  UC06    |
+|  None       |  arn:aws:sns:ap-south-1:<account-id>:college-events-api-prod-AlertsTopic-KXResgR4lcuO                                    |  None    |
 |  None       |  arn:aws:codestar-connections:ap-south-1:<account-id>:connection/82867315-4703-426c-855a-89b9816edc11                    |  UC06    |
 |  None       |  arn:aws:kms:ap-south-1:<account-id>:key/4d78ade1-7a07-4e47-9062-9497b72d26df                                            |  UC06    |
+|  prod       |  arn:aws:lambda:ap-south-1:<account-id>:function:college-events-api-prod-EventsWriteFunction-xwsS10fITq8j                |  UC06    |
 |  None       |  arn:aws:apigateway:ap-south-1::/apis/u6je70zvq0                                                                         |  UC06    |
+|  None       |  arn:aws:apigateway:ap-south-1::/apis/xq4muoin3c/stages/$default                                                         |  UC06    |
+|  None       |  arn:aws:secretsmanager:ap-south-1:<account-id>:secret:college-events-api-prod/admin-token-NhMJGU                        |  UC06    |
 +-------------+--------------------------------------------------------------------------------------------------------------------------+----------+

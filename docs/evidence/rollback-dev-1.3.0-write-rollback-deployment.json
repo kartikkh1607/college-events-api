@@ -1,0 +1,47 @@
+{
+    "deploymentInfo": {
+        "applicationName": "college-events-api-dev-ServerlessDeploymentApplication-eJ1n7bNQOt9b",
+        "deploymentGroupName": "college-events-api-dev-EventsWriteFunctionDeploymentGroup-Wlx3dCEaxmEI",
+        "deploymentConfigName": "CodeDeployDefault.LambdaAllAtOnce",
+        "deploymentId": "d-4QMFN927M",
+        "previousRevision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "481a54ae8f17897bf12794c82e12fe54166514117e88be26c83a2ef919c6e1a8"
+            }
+        },
+        "revision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "3200dcf20a22d867d0c655e2ed230c32b86d69b9209d0609034ec83db1290a5f"
+            }
+        },
+        "status": "Succeeded",
+        "createTime": "2026-12-13T19:40:04.989000+05:30",
+        "completeTime": "2026-12-13T19:40:06.433000+05:30",
+        "deploymentOverview": {
+            "Pending": 0,
+            "InProgress": 0,
+            "Succeeded": 1,
+            "Failed": 0,
+            "Skipped": 0,
+            "Ready": 0
+        },
+        "description": "This is a rollback deployment triggered automatically to roll back the deployment d-LWCYF3VW9",
+        "creator": "codeDeployRollback",
+        "ignoreApplicationStopFailures": false,
+        "updateOutdatedInstancesOnly": false,
+        "rollbackInfo": {
+            "rollbackTriggeringDeploymentId": "d-LWCYF3VW9",
+            "rollbackMessage": "Deployment d-4QMFN927M is triggered to roll back deployment d-LWCYF3VW9."
+        },
+        "deploymentStyle": {
+            "deploymentType": "BLUE_GREEN",
+            "deploymentOption": "WITH_TRAFFIC_CONTROL"
+        },
+        "instanceTerminationWaitTimeStarted": false,
+        "fileExistsBehavior": "DISALLOW",
+        "deploymentStatusMessages": [],
+        "computePlatform": "Lambda"
+    }
+}

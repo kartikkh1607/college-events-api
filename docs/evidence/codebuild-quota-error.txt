@@ -1,0 +1,50 @@
+# Proof of the CodeBuild quota block (collected 2026-12-13T13:48Z)
+
+## Last pipeline execution: Build action
+[
+    {
+        "Stage": "Build",
+        "Action": "LintTestPackage",
+        "Status": "Failed",
+        "Start": "2026-12-08T18:18:45.829000+05:30",
+        "Error": "Error calling startBuild: Cannot have more than 0 builds in queue for the account (Service: AWSCodeBuild; Status Code: 400; Error Code: AccountLimitExceededException; Request ID: 482cc506-8e07-43b5-87ab-b79f2b303b12; Proxy: null)"
+    },
+    {
+        "Stage": "Source",
+        "Action": "GitHub",
+        "Status": "Succeeded",
+        "Start": "2026-12-08T18:18:39.906000+05:30",
+        "Error": "{\"ProviderType\":\"GitHub\",\"CommitMessage\":\"Merge pull request #1 from kartikkh1607/feature/upgrades\\n\\nfeat: dev/prod environments, KMS encryption, security scanning gate\"}"
+    }
+]
+[
+    {
+        "status": "Failed",
+        "errorCode": "JobFailed",
+        "errorMessage": "Error calling startBuild: Cannot have more than 0 builds in queue for the account (Service: AWSCodeBuild; Status Code: 400; Error Code: AccountLimitExceededException; Request ID: 482cc506-8e07-43b5-87ab-b79f2b303b12; Proxy: null)",
+        "lastStatusChange": "2026-12-08T18:18:46.968000+05:30"
+    }
+]
+
+## Account quota: concurrently running builds (ap-south-1)
+------------------------------------------------------------------------
+|                           ListServiceQuotas                          |
++-------------------------------------------------------------+--------+
+|                            Quota                            | Value  |
++-------------------------------------------------------------+--------+
+|  Concurrently running builds for Linux/2XLarge environment  |  0.0   |
+|  Concurrently running builds for Linux/XLarge environment   |  0.0   |
+|  Concurrently running builds for Linux/Medium environment   |  0.0   |
+|  Concurrently running builds for Linux/Small environment    |  0.0   |
+|  Concurrently running builds for Linux/Large environment    |  0.0   |
++-------------------------------------------------------------+--------+
+
+## Quota increase requests
+------------------------------------------------------------------------
+|                ListRequestedServiceQuotaChangeHistory                |
++---------+------------------------------------------------------------+
+|  Created|  2026-12-08T18:20:52.482000+05:30                          |
+|  Desired|  1.0                                                       |
+|  Quota  |  Concurrently running builds for Linux/Small environment   |
+|  Status |  CASE_CLOSED                                               |
++---------+------------------------------------------------------------+

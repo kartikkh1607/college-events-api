@@ -1,0 +1,53 @@
+== Gate (same as buildspec.yml)
+cloudformation scan results:
+
+Passed checks: 60, Failed checks: 0, Skipped checks: 14
+
+.........................                                                [100%]
+25 passed in 1.80s
+== Build and package commit 59f7df50dfe23a38e539486f8222f71c2480b0d1
+Building codeuri: C:\Users\KARTIK\OneDrive\Desktop\college-events-api\src\events runtime: python3.12 architecture: arm64 functions: EventsReadFunction
+requirements.txt file not found. Continuing the build without dependencies.
+ Running PythonPipBuilder:CopySource
+Building codeuri: C:\Users\KARTIK\OneDrive\Desktop\college-events-api\src\events runtime: python3.12 architecture: arm64 functions: EventsWriteFunction
+requirements.txt file not found. Continuing the build without dependencies.
+ Running PythonPipBuilder:CopySource
+Building codeuri: C:\Users\KARTIK\OneDrive\Desktop\college-events-api\src\hooks runtime: python3.12 architecture: arm64 functions: PreTrafficHookFunction
+requirements.txt file not found. Continuing the build without dependencies.
+ Running PythonPipBuilder:CopySource
+
+Build Succeeded
+
+Built Artifacts  : .aws-sam\build
+Built Template   : .aws-sam\build\template.yaml
+
+Commands you can use next
+=========================
+[*] Validate SAM template: sam validate
+[*] Invoke Function: sam local invoke
+[*] Test Function in the Cloud: sam sync --stack-name {{stack-name}} --watch
+[*] Deploy: sam deploy --guided
+WARNING: Your template includes a deployment configuration that will create an additional unecessary CodeDeploy Service Role.
+By 9/25 the SAM service will no longer create this extra role, and any applications deployed after this date that 
+directly reference this role will produce an error as the role will be removed. For more information on this issue 
+and how to mitigate it, please read these docs[1]
+
+[1] https://github.com/aws/aws-sam-cli/wiki/08-2020-codeploy-servicerole
+    
+	Uploading to sam/59f7df50dfe23a38e539486f8222f71c2480b0d1/13b123c34ee78e24dababfb3712de29d  3322 / 3322  (100.00%)
+
+	File with same data already exists at sam/59f7df50dfe23a38e539486f8222f71c2480b0d1/13b123c34ee78e24dababfb3712de29d, skipping upload
+	Uploading to sam/59f7df50dfe23a38e539486f8222f71c2480b0d1/9402cf796b090ba054f250025cb6b5e6  944 / 944  (100.00%)
+
+Successfully packaged artifacts and wrote output template to file packaged.yaml.
+Execute the following command to deploy the packaged template
+sam deploy --template-file C:\Users\KARTIK\OneDrive\Desktop\college-events-api\packaged.yaml --stack-name <YOUR STACK NAME>
+
+== Deploy college-events-api-dev as the pipeline's deploy role
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+
+Failed to create/update the stack. Run the following command
+to fetch the list of events leading up to the failure
+aws cloudformation describe-stack-events --stack-name college-events-api-dev

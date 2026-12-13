@@ -1,0 +1,47 @@
+{
+    "deploymentInfo": {
+        "applicationName": "college-events-api-dev-ServerlessDeploymentApplication-eJ1n7bNQOt9b",
+        "deploymentGroupName": "college-events-api-dev-EventsReadFunctionDeploymentGroup-h2nRgdB7UY7C",
+        "deploymentConfigName": "CodeDeployDefault.LambdaAllAtOnce",
+        "deploymentId": "d-HP9LFW17M",
+        "previousRevision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "2d0bd6318318b9e95408de58e6ccc3e744485eb0dd4ef0c68088410bcac2448a"
+            }
+        },
+        "revision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "f296a1f6ce1424a34ee8a4c5003cf668c89110a7b163f1b583b6590afda8d08b"
+            }
+        },
+        "status": "Succeeded",
+        "createTime": "2026-12-13T19:39:51.495000+05:30",
+        "completeTime": "2026-12-13T19:39:52.963000+05:30",
+        "deploymentOverview": {
+            "Pending": 0,
+            "InProgress": 0,
+            "Succeeded": 1,
+            "Failed": 0,
+            "Skipped": 0,
+            "Ready": 0
+        },
+        "description": "This is a rollback deployment triggered automatically to roll back the deployment d-9U2QM527M",
+        "creator": "codeDeployRollback",
+        "ignoreApplicationStopFailures": false,
+        "updateOutdatedInstancesOnly": false,
+        "rollbackInfo": {
+            "rollbackTriggeringDeploymentId": "d-9U2QM527M",
+            "rollbackMessage": "Deployment d-HP9LFW17M is triggered to roll back deployment d-9U2QM527M."
+        },
+        "deploymentStyle": {
+            "deploymentType": "BLUE_GREEN",
+            "deploymentOption": "WITH_TRAFFIC_CONTROL"
+        },
+        "instanceTerminationWaitTimeStarted": false,
+        "fileExistsBehavior": "DISALLOW",
+        "deploymentStatusMessages": [],
+        "computePlatform": "Lambda"
+    }
+}

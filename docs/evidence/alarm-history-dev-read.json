@@ -3,6 +3,22 @@
         {
             "AlarmName": "college-events-api-dev-ReadNewVersionErrorsAlarm-REr9gn0Ppb8D",
             "AlarmType": "MetricAlarm",
+            "Timestamp": "2026-12-13T14:11:32.696000+00:00",
+            "HistoryItemType": "StateUpdate",
+            "HistorySummary": "Alarm updated from ALARM to OK",
+            "HistoryData": "{\"version\":\"1.0\",\"oldState\":{\"stateValue\":\"ALARM\",\"stateReason\":\"Threshold Crossed: 1 datapoint [7.0 (13/12/26 14:08:00)] was greater than the threshold (0.0).\",\"stateReasonData\":{\"version\":\"1.0\",\"queryDate\":\"2026-12-13T14:09:32.332+0000\",\"startDate\":\"2026-12-13T14:08:00.000+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[7.0],\"threshold\":0.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-13T14:08:00.000+0000\",\"sampleCount\":7.0,\"value\":7.0}]}},\"newState\":{\"stateValue\":\"OK\",\"stateReason\":\"Threshold Crossed: 1 datapoint [0.0 (13/12/26 14:10:00)] was not greater than the threshold (0.0).\",\"stateReasonData\":{\"version\":\"1.0\",\"queryDate\":\"2026-12-13T14:11:32.694+0000\",\"startDate\":\"2026-12-13T14:10:00.000+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[0.0],\"threshold\":0.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-13T14:10:00.000+0000\",\"sampleCount\":76.0,\"value\":0.0}]}}}"
+        },
+        {
+            "AlarmName": "college-events-api-dev-ReadNewVersionErrorsAlarm-REr9gn0Ppb8D",
+            "AlarmType": "MetricAlarm",
+            "Timestamp": "2026-12-13T14:09:32.333000+00:00",
+            "HistoryItemType": "StateUpdate",
+            "HistorySummary": "Alarm updated from OK to ALARM",
+            "HistoryData": "{\"version\":\"1.0\",\"oldState\":{\"stateValue\":\"OK\",\"stateReason\":\"Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].\",\"stateReasonData\":{\"version\":\"1.0\",\"queryDate\":\"2026-12-13T13:13:19.116+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[],\"threshold\":0.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-13T13:12:00.000+0000\"}]}},\"newState\":{\"stateValue\":\"ALARM\",\"stateReason\":\"Threshold Crossed: 1 datapoint [7.0 (13/12/26 14:08:00)] was greater than the threshold (0.0).\",\"stateReasonData\":{\"version\":\"1.0\",\"queryDate\":\"2026-12-13T14:09:32.332+0000\",\"startDate\":\"2026-12-13T14:08:00.000+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[7.0],\"threshold\":0.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-13T14:08:00.000+0000\",\"sampleCount\":7.0,\"value\":7.0}]}}}"
+        },
+        {
+            "AlarmName": "college-events-api-dev-ReadNewVersionErrorsAlarm-REr9gn0Ppb8D",
+            "AlarmType": "MetricAlarm",
             "Timestamp": "2026-12-13T13:13:19.117000+00:00",
             "HistoryItemType": "StateUpdate",
             "HistorySummary": "Alarm updated from INSUFFICIENT_DATA to OK",
