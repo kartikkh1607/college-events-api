@@ -1,0 +1,59 @@
+{
+    "deploymentInfo": {
+        "applicationName": "college-events-api-dev-ServerlessDeploymentApplication-eJ1n7bNQOt9b",
+        "deploymentGroupName": "college-events-api-dev-EventsReadFunctionDeploymentGroup-h2nRgdB7UY7C",
+        "deploymentConfigName": "CodeDeployDefault.LambdaCanary10Percent5Minutes",
+        "deploymentId": "d-9U2QM527M",
+        "previousRevision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "2d0bd6318318b9e95408de58e6ccc3e744485eb0dd4ef0c68088410bcac2448a"
+            }
+        },
+        "revision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "f296a1f6ce1424a34ee8a4c5003cf668c89110a7b163f1b583b6590afda8d08b"
+            }
+        },
+        "status": "Stopped",
+        "errorInformation": {
+            "code": "ALARM_ACTIVE",
+            "message": "One or more alarms have been activated according to the Amazon CloudWatch metrics you selected, and the affected deployments have been stopped. Activated alarms: <college-events-api-dev-ReadNewVersionErrorsAlarm-REr9gn0Ppb8D>"
+        },
+        "createTime": "2026-12-13T19:38:10.415000+05:30",
+        "completeTime": "2026-12-13T19:39:51.040000+05:30",
+        "deploymentOverview": {
+            "Pending": 0,
+            "InProgress": 0,
+            "Succeeded": 0,
+            "Failed": 1,
+            "Skipped": 0,
+            "Ready": 0
+        },
+        "description": "CloudFormation Deployment - arn:aws:cloudformation:ap-south-1:<account-id>:stack/college-events-api-dev/be4cadc0-f6f6-11f1-9e35-06fffd07e5eb - dba0bee7-6f63-4b8f-8083-cbec30f86479",
+        "creator": "user",
+        "ignoreApplicationStopFailures": false,
+        "autoRollbackConfiguration": {
+            "enabled": true,
+            "events": [
+                "DEPLOYMENT_STOP_ON_ALARM",
+                "DEPLOYMENT_FAILURE",
+                "DEPLOYMENT_STOP_ON_REQUEST"
+            ]
+        },
+        "updateOutdatedInstancesOnly": false,
+        "rollbackInfo": {
+            "rollbackDeploymentId": "d-HP9LFW17M",
+            "rollbackMessage": "Deployment d-9U2QM527M terminated. Automatic rollback is triggered with a DeploymentId d-HP9LFW17M."
+        },
+        "deploymentStyle": {
+            "deploymentType": "BLUE_GREEN",
+            "deploymentOption": "WITH_TRAFFIC_CONTROL"
+        },
+        "instanceTerminationWaitTimeStarted": false,
+        "fileExistsBehavior": "DISALLOW",
+        "deploymentStatusMessages": [],
+        "computePlatform": "Lambda"
+    }
+}

@@ -197,6 +197,19 @@ column (not *Initial value*, which is the one that gets shared or exported), and
 
 ## 6. Deployment strategy
 
+> **Pipeline status.** The whole pipeline is defined as code (`pipeline/pipeline.yaml`) and the
+> pipeline stack is deployed: Source pulls from GitHub, but **Build cannot start** because this AWS
+> account's CodeBuild quota for concurrently running builds is **0**
+> (`AccountLimitExceededException`, saved in
+> [docs/evidence/codebuild-quota-error.txt](docs/evidence/codebuild-quota-error.txt)). A quota-increase
+> support case was raised on 8 Dec 2026 and closed without an increase; until AWS raises the quota,
+> `./scripts/deploy-stage.sh <dev|prod>` runs the **identical** steps: the buildspec gate (cfn-lint,
+> bandit, checkov, pytest), `sam package` into the pipeline's artifact bucket, and
+> `cloudformation deploy` **as the pipeline's `CloudFormationDeployRole`** with the pipeline's
+> parameters. CodeDeploy runs the canary and the alarm rollback in both cases, because neither
+> depends on CodeBuild. Both stacks were deployed this way, and the canary and rollback evidence
+> in [docs/evidence/](docs/evidence/README.md) comes from these deploys.
+
 1. **Build stage:** `cfn-lint` checks both templates, `bandit` scans the Python code, `checkov` scans both templates, and `pytest` runs the unit tests. Any finding or failure stops the pipeline.
 2. **Deploy-Dev stage:** CloudFormation updates `college-events-api-dev`. SAM publishes a new Lambda version for each changed function.
 3. **Pre-traffic hook:** CodeDeploy invokes `CodeDeployHook_…-pre`, which calls the new version's `/health`. If it fails, the deployment stops with 0% traffic on the new version.

@@ -1,0 +1,12 @@
+{
+    "AlarmHistoryItems": [
+        {
+            "AlarmName": "college-events-api-prod-ReadNewVersionErrorsAlarm-G23s1g3AB5DZ",
+            "AlarmType": "MetricAlarm",
+            "Timestamp": "2026-12-13T13:46:57.736000+00:00",
+            "HistoryItemType": "StateUpdate",
+            "HistorySummary": "Alarm updated from INSUFFICIENT_DATA to OK",
+            "HistoryData": "{\"version\":\"1.0\",\"oldState\":{\"stateValue\":\"INSUFFICIENT_DATA\",\"stateReason\":\"Unchecked: Initial alarm creation\"},\"newState\":{\"stateValue\":\"OK\",\"stateReason\":\"Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].\",\"stateReasonData\":{\"version\":\"1.0\",\"queryDate\":\"2026-12-13T13:46:57.734+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[],\"threshold\":0.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-13T13:45:00.000+0000\"}]}}}"
+        }
+    ]
+}
