@@ -121,6 +121,7 @@ this reason.
 │   ├── smoke.sh [dev|prod]  # end-to-end check of the live API
 │   ├── traffic.sh [dev|prod] [seconds]  # generates traffic during a canary
 │   ├── collect-evidence.sh  # saves CLI evidence (account ID redacted) into docs/evidence/
+│   ├── deploy-stage.sh <dev|prod>  # pipeline's gate + deploy from a laptop (CodeBuild quota fallback)
 │   └── cleanup.sh [dev|prod|all]        # deletes a stage, or everything + prints evidence
 └── docs/
     ├── architecture.png
