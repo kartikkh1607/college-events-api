@@ -201,8 +201,9 @@ column (not *Initial value*, which is the one that gets shared or exported), and
 > pipeline stack is deployed: Source pulls from GitHub, but **Build cannot start** because this AWS
 > account's CodeBuild quota for concurrently running builds is **0**
 > (`AccountLimitExceededException`, saved in
-> [docs/evidence/codebuild-quota-error.txt](docs/evidence/codebuild-quota-error.txt)). A quota-increase
-> support case was raised on 8 Dec 2026 and closed without an increase; until AWS raises the quota,
+> [docs/evidence/codebuild-quota-error.txt](docs/evidence/codebuild-quota-error.txt)). A first quota-increase
+> request (8 Dec 2026) was closed without an increase. A new request was submitted on 13 Dec 2026
+> (support case 179717314500416, Linux/Small = 1, ap-south-1) and is **pending**. Until AWS raises the quota,
 > `./scripts/deploy-stage.sh <dev|prod>` runs the **identical** steps: the buildspec gate (cfn-lint,
 > bandit, checkov, pytest), `sam package` into the pipeline's artifact bucket, and
 > `cloudformation deploy` **as the pipeline's `CloudFormationDeployRole`** with the pipeline's
@@ -280,7 +281,8 @@ evaluation, because it could not be verified end to end through the pipeline (ne
 2. **The pipeline cannot run in this AWS account yet.** New accounts start with a CodeBuild
    concurrent-build quota of **0**, so the Build stage fails with *"Cannot have more than 0 builds in
    queue for the account"* before any code runs. The first increase request (Linux/Small to 1) was
-   closed without an increase, and a new Service Quotas / AWS Support request is needed.
+   closed without an increase. A new request was submitted on 13 Dec 2026 (support case 179717314500416, Linux/Small = 1)
+   and is pending.
    Until it is granted, the dev and prod stacks are deployed from a workstation with exactly the
    pipeline's steps: the same local gate (cfn-lint, bandit, checkov, pytest), `sam package` into the
    pipeline's artifact bucket, and `aws cloudformation deploy` **as the pipeline's
