@@ -1,0 +1,693 @@
+{
+  "info": {
+    "_postman_id": "fd9a8518-8db0-5f09-9108-1320c3ec0fd6",
+    "name": "College Events API (UC06)",
+    "description": "CRUD tests for college-events-api. Run top to bottom (Collection Runner or newman): it creates one event, reads, updates and deletes it, and checks every error case (401 without token, 400 for invalid input, 404 after delete).\n\nSet baseUrl to the stack's ApiUrl output and adminToken to the value of the stack's admin-token secret. Never commit real values.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"status is ok\", () => pm.expect(b.status).to.eql(\"ok\"));",
+              "pm.test(\"version is reported\", () => pm.expect(b.version).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"X-App-Version header matches\", () => pm.expect(pm.response.headers.get(\"X-App-Version\")).to.eql(b.version));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "id": "710ade80-2f23-5b22-93e5-95cd2ad8aa8f"
+    },
+    {
+      "name": "Create event without token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event\",\n  \"date\": \"2027-02-14\",\n  \"venue\": \"Main Auditorium\",\n  \"capacity\": 300\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "463cd677-8530-5909-9dac-92b9f3ea2946"
+    },
+    {
+      "name": "Create event with wrong token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "not-the-real-token",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event\",\n  \"date\": \"2027-02-14\",\n  \"venue\": \"Main Auditorium\",\n  \"capacity\": 300\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "1af80aca-3d10-53ae-846e-f6aaa88e0b7a"
+    },
+    {
+      "name": "Create event with invalid body -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+              "const b = pm.response.json();",
+              "pm.test(\"validation errors are listed\", () => {",
+              "  pm.expect(b.message).to.eql(\"Validation failed\");",
+              "  pm.expect(b.errors).to.be.an(\"array\").with.length.greaterThan(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\",\n  \"date\": \"14-02-2027\",\n  \"capacity\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "1eb27542-9ce1-5440-aca1-c29598f90953"
+    },
+    {
+      "name": "Create event with invalid JSON -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"message explains the JSON error\", () => pm.expect(pm.response.json().message).to.eql(\"Body must be valid JSON\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{not json",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "520f5c66-20f7-50d5-b6da-a42715e1e5f6"
+    },
+    {
+      "name": "Create event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test(\"event has an id and created_at\", () => {",
+              "  pm.expect(b.id).to.be.a(\"string\").and.not.empty;",
+              "  pm.expect(b.created_at).to.be.a(\"string\");",
+              "});",
+              "pm.test(\"fields are stored as sent\", () => pm.expect(b.title).to.eql(\"Postman Test Event\"));",
+              "pm.collectionVariables.set(\"eventId\", b.id);",
+              "pm.collectionVariables.set(\"createdAt\", b.created_at);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event\",\n  \"date\": \"2027-02-14\",\n  \"venue\": \"Main Auditorium\",\n  \"capacity\": 300\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "ae95b401-9db3-5520-8771-5afa7d112baa"
+    },
+    {
+      "name": "List events",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"body has count and events\", () => {",
+              "  pm.expect(b.events).to.be.an(\"array\");",
+              "  pm.expect(b.count).to.eql(b.events.length);",
+              "});",
+              "pm.test(\"at most 50 events, sorted by date\", () => {",
+              "  pm.expect(b.count).to.be.at.most(50);",
+              "  const dates = b.events.map(e => e.date);",
+              "  pm.expect(dates).to.eql([...dates].sort());",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events"
+          ]
+        }
+      },
+      "id": "cb05237a-c4e0-5b7b-afe7-d5d4ded742ba"
+    },
+    {
+      "name": "Get event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"returns the created event\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"eventId\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      },
+      "id": "396d2991-73cf-5f73-a85e-a6ec751bc918"
+    },
+    {
+      "name": "Update event without token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event (updated)\",\n  \"date\": \"2027-02-15\",\n  \"venue\": \"Open Air Theatre\",\n  \"capacity\": 350\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "59227152-9b98-50ce-ab71-878760ef9ddb"
+    },
+    {
+      "name": "Update event with invalid body -> 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"validation errors are listed\", () => pm.expect(pm.response.json().errors).to.be.an(\"array\").that.is.not.empty);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event (updated)\",\n  \"date\": \"2027-02-30\",\n  \"venue\": \"Open Air Theatre\",\n  \"capacity\": 350\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "197dac14-5b1f-55f7-a6f9-d7cacfba354a"
+    },
+    {
+      "name": "Update event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "const sent = {\"title\": \"Postman Test Event (updated)\", \"date\": \"2027-02-15\", \"venue\": \"Open Air Theatre\", \"capacity\": 350};",
+              "pm.test(\"all fields replaced\", () => Object.keys(sent).forEach(k => pm.expect(b[k]).to.eql(sent[k])));",
+              "pm.test(\"id and created_at kept\", () => {",
+              "  pm.expect(b.id).to.eql(pm.collectionVariables.get(\"eventId\"));",
+              "  pm.expect(b.created_at).to.eql(pm.collectionVariables.get(\"createdAt\"));",
+              "});",
+              "pm.test(\"updated_at is set\", () => pm.expect(b.updated_at).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event (updated)\",\n  \"date\": \"2027-02-15\",\n  \"venue\": \"Open Air Theatre\",\n  \"capacity\": 350\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Full replace: send every field. Omitted venue/capacity go back to their defaults."
+      },
+      "id": "f51af803-ae63-582d-8257-c9484b7213b2"
+    },
+    {
+      "name": "Delete event without token -> 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      },
+      "id": "e14de069-50af-5296-aa62-5c4c386312c3"
+    },
+    {
+      "name": "Delete event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"body is empty\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      },
+      "id": "14fbda54-acd9-5d6e-b2a9-8144977025eb"
+    },
+    {
+      "name": "Get deleted event -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"message is Event not found\", () => pm.expect(pm.response.json().message).to.eql(\"Event not found\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      },
+      "id": "8f1ba1a4-0363-5370-a73f-cde7cd89e921"
+    },
+    {
+      "name": "Update deleted event -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"message is Event not found\", () => pm.expect(pm.response.json().message).to.eql(\"Event not found\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Event (updated)\",\n  \"date\": \"2027-02-15\",\n  \"venue\": \"Open Air Theatre\",\n  \"capacity\": 350\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "id": "a9310b11-6f6a-5cd9-a538-7ba108bd6b09"
+    },
+    {
+      "name": "Delete deleted event -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"message is Event not found\", () => pm.expect(pm.response.json().message).to.eql(\"Event not found\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "x-admin-token",
+            "value": "{{adminToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      },
+      "id": "0e05f2f9-1e74-531d-afa9-3e39e548f2de"
+    }
+  ],
+  "variable": [
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "createdAt",
+      "value": ""
+    }
+  ]
+}
