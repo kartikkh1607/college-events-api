@@ -196,6 +196,14 @@ Resources:
   # accept Resource "*" are grouped (and explained) in their own statements.
   CloudFormationDeployRole:
     Type: AWS::IAM::Role
+    Metadata:
+      cfn-lint:
+        config:
+          # W3037 = unknown IAM action. cfn-lint's action list (like the Service
+          # Authorization Reference) does not yet include apigateway:TagResource, but
+          # API Gateway enforces it when a tagged HTTP API stage is created (see the
+          # HttpApi statement). Ignored on this resource only.
+          ignore_checks: [W3037]
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -232,9 +240,12 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AppStackName}-prod-*"
                   - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:CodeDeployHook_${AppStackName}-dev-pre*"
                   - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:CodeDeployHook_${AppStackName}-prod-pre*"
+              # API Gateway checks apigateway:TagResource (not only the HTTP verbs) when
+              # CloudFormation creates a stage with tags. Without it the first dev deploy
+              # failed with AccessDenied on /apis/<id>/stages.
               - Sid: HttpApi
                 Effect: Allow
-                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE, apigateway:TagResource]
                 Resource:
                   - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis"
                   - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*"
