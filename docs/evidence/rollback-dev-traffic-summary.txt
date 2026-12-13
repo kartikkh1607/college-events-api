@@ -1,1 +1,16 @@
-200 OK: 601    errors: 12     last: 200   
+traffic.sh dev during the 1.3.0-buggy canary (13 Dec 2026)
+
+Snapshot when the rollback finished (stack UPDATE_ROLLBACK_COMPLETE, 14:11 UTC):
+200 OK: 530    errors: 12
+
+Final totals when traffic.sh ended (20-minute run):
+200 OK: 1613   errors: 37
+
+CloudWatch for the same period (14:00-14:35 UTC), college-events-api-dev:
+  API Gateway 5xx:          14:08 -> 8, 14:09 -> 4   (total 12)
+  API Gateway 4xx:          none
+  Lambda Errors (read fn):  14:08 -> 8, 14:09 -> 4   (total 12)
+
+So the bug caused exactly 12 failed requests, all before the rollback. The other 25 non-200
+results counted by traffic.sh never reached API Gateway: traffic.sh counts any non-200 result,
+including client-side connection failures (curl code 000) on the machine sending the traffic.
