@@ -176,7 +176,7 @@ Resources:
     Type: AWS::SecretsManager::Secret
     Properties:
       Name: !Sub "${AWS::StackName}/admin-token"
-      Description: Token required in the x-admin-token header to create events
+      Description: Token required in the x-admin-token header to create, update or delete events
       KmsKeyId: !Ref AppKey
       GenerateSecretString:
         PasswordLength: 32
@@ -291,7 +291,7 @@ Resources:
               function can reserve any. Load is capped per environment by API Gateway throttling
               (dev 10 rps, prod 50 rps), which stops a traffic spike from reaching Lambda.
     Properties:
-      Description: Write route - create event (needs admin token)
+      Description: Write routes - create, update, delete events (needs admin token)
       CodeUri: src/events/
       Handler: app.write_handler
       AutoPublishAlias: live
@@ -305,6 +305,14 @@ Resources:
       Policies:
         - DynamoDBWritePolicy:
             TableName: !Ref EventsTable
+        # DynamoDBWritePolicy covers PutItem/UpdateItem/BatchWriteItem but not DeleteItem.
+        # Added on its own instead of DynamoDBCrudPolicy, which would also give this
+        # write function Scan, Query and GetItem.
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: dynamodb:DeleteItem
+              Resource: !GetAtt EventsTable.Arn
         - AWSSecretsManagerGetSecretValuePolicy:
             SecretArn: !Ref AdminTokenSecret
         # Writing to the table and reading the secret, only through those two services.
@@ -322,6 +330,12 @@ Resources:
         CreateEvent:
           Type: HttpApi
           Properties: { ApiId: !Ref EventsApi, Path: /events, Method: POST }
+        UpdateEvent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: "/events/{id}", Method: PUT }
+        DeleteEvent:
+          Type: HttpApi
+          Properties: { ApiId: !Ref EventsApi, Path: "/events/{id}", Method: DELETE }
 
   # CodeDeploy may only invoke hook functions whose name starts with "CodeDeployHook_"
   PreTrafficHookFunction:

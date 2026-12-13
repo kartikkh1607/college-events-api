@@ -33,6 +33,34 @@ compromised, it could not modify data.
 Simple key-value access by `id`, no joins, serverless pricing, multi-AZ by default, no connections
 to manage from Lambda.
 
+## The CRUD routes
+
+**Why is `PUT /events/{id}` a full replace and not a PATCH?**
+PUT means "this is the new state of the resource", so the body goes through exactly the same
+`validate_event()` as POST, and a field left out gets its default again (`venue` → `TBA`,
+`capacity` → `100`). One validation path for create and update means fewer bugs and fewer tests.
+PATCH would need different rules (every field optional, but each one still checked), and the
+portal's edit form always sends the whole event anyway. PUT is also idempotent: sending the
+same request twice leaves the same result. `id` and `created_at` are never changed, and
+`updated_at` records the edit.
+
+**Why a condition expression on update and delete?**
+DynamoDB's `UpdateItem` is an "upsert": on a key that does not exist it quietly *creates* an item.
+Without a condition, `PUT /events/typo` would create a half-empty event with no `created_at`.
+`ConditionExpression="attribute_exists(id)"` makes DynamoDB check and write in one atomic step, and
+reject the write with `ConditionalCheckFailedException`, which I return as `404 Event not found`.
+For DELETE, DynamoDB reports success even for a missing key, so the same condition is what lets the
+API return an honest `404` instead of `204`. Doing a `GetItem` first would cost an extra read, need
+read permission on the write function, and leave a race between the check and the write.
+
+**Why add `dynamodb:DeleteItem` explicitly instead of using SAM's `DynamoDBCrudPolicy`?**
+SAM's `DynamoDBWritePolicy` grants `PutItem`, `UpdateItem` and `BatchWriteItem`, but not
+`DeleteItem`, so DELETE would pass the unit tests (they use a fake table) and then fail with
+AccessDenied in AWS. `DynamoDBCrudPolicy` would fix that, but it also grants `GetItem`, `Query`,
+`Scan` and more, so the write function could read the whole table, which it never needs. One
+extra statement with `dynamodb:DeleteItem` on this table's ARN keeps the least-privilege split:
+the read function only reads, and the write function only writes and deletes.
+
 ## CI/CD and deployment
 
 **Explain your pipeline.**
