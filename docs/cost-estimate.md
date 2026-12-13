@@ -40,5 +40,4 @@ in ap-south-1. See "Why no VPC" in the README.
 - API Gateway throttling (dev 10 rps, prod 50 rps) caps how many requests reach Lambda, which limits runaway cost.
 - Dev and prod come from one template, so the second environment adds only small fixed costs (KMS key, secret, alarms).
 - All resources carry `Project`, `UseCase` and `Environment` tags for cost tracking.
-- An AWS Budget alert is set before deployment.
 - `scripts/cleanup.sh all` deletes every resource after the final demo and prints evidence.
