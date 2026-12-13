@@ -34,17 +34,21 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
   **Current state:** Build fails because the account's CodeBuild quota is 0
   (README section 7, *Known limitations*). Re-run the script once the quota is raised and the pipeline is green.
 - [x] Proof of the quota block: [codebuild-quota-error.txt](codebuild-quota-error.txt), with the
-  `AccountLimitExceededException` from the last pipeline run, every Linux build quota at 0, and the quota request history.
+  `AccountLimitExceededException` from the last pipeline run, every Linux build quota at 0, and the quota request history,
+  including the new request of 13 Dec 2026 (support case 179717314500416, Linux/Small = 1, pending).
 - [x] Stacks deployed: [stack-dev.txt](stack-dev.txt), [stack-prod.txt](stack-prod.txt).
+- [x] Local gate run with the Plan B tools (`.venv`): [local-gate.txt](local-gate.txt).
 - [x] Pipeline-equivalent logs (gate → package → deploy as the deploy role):
   [deploy-stage-dev-1.2.0.log](deploy-stage-dev-1.2.0.log), [deploy-stage-prod-1.2.0.log](deploy-stage-prod-1.2.0.log),
   [deploy-stage-dev-1.3.0-buggy.log](deploy-stage-dev-1.3.0-buggy.log) (ends in "Failed to create/update the stack": the rollback).
   Screenshot `deploy-stage-terminal.png` of a terminal running `./scripts/deploy-stage.sh` stands in for the pipeline screenshot.
 
 ### Canary release (UC06 deliverable, criterion 4)
-- [ ] CodeDeploy at **10%**, then **100%**: screenshots `canary-10-percent.png`, `canary-100-percent.png`
-  (dev) and `canary-prod-10-percent.png`, `canary-prod-100-percent.png`
-  (CodeDeploy > Deployments > the deployment > *Traffic shifting progress*).
+- [x] Canary completed at **100%**, all three steps Succeeded with `LambdaCanary10Percent5Minutes`:
+  [dev `d-5A4S0117M`](screenshots/canary-dev-1.2.0-succeeded.png),
+  [prod `d-HJMBZ317M`](screenshots/canary-prod-1.2.0-succeeded.png).
+- [ ] Canary **at 10%** (mid-shift): not captured on 13 Dec. Take it during tomorrow's live good release
+  (`canary-10-percent.png`, CodeDeploy > the deployment > *Traffic shifting* while it shows 10%).
 - [x] CLI, 1.2.0 canary, `CodeDeployDefault.LambdaCanary10Percent5Minutes`, all Succeeded:
   dev [read](canary-dev-1.2.0-read.json) (`d-5A4S0117M`), [write](canary-dev-1.2.0-write.json) (`d-IUM3JZ07M`);
   prod [read](canary-prod-1.2.0-read.json) (`d-HJMBZ317M`), [write](canary-prod-1.2.0-write.json) (`d-JGFYB117M`).
@@ -62,14 +66,20 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
   (`EventsReadFunctionAliaslive UPDATE_FAILED … alarms have been activated`, then `UPDATE_ROLLBACK_COMPLETE`).
 - [x] Impact limited to the canary slice: [rollback-dev-traffic-summary.txt](rollback-dev-traffic-summary.txt)
   (530 OK, 12 errors). After rollback, dev `/health` and prod `/health` both return `1.2.0`.
-- [ ] Screenshot `rollback-codedeploy.png` of `d-9U2QM527M` (Stopped, rolled back).
+- [x] Screenshots: [stopped by the alarm](screenshots/rollback-codedeploy-stopped-by-alarm.png)
+  (`d-9U2QM527M`: traffic shifting Failed, "Activated alarms: …-dev-ReadNewVersionErrorsAlarm-…") and the
+  [automatic rollback](screenshots/rollback-codedeploy-auto-rollback.png)
+  (`d-HP9LFW17M`, "Initiated by: CodeDeploy rollback", all steps Succeeded).
 - [x] SNS email subscriptions **Confirmed** for both dev and prod alert topics.
 - [ ] SNS alarm email: screenshot `sns-alarm-email.png` of the "ALARM: … ReadNewVersionErrorsAlarm"
-  email from the rollback demo (if it arrived), or from the next rollback demo.
+  email from tomorrow's live rollback demo.
 
 ### Monitoring (criterion 6)
-- [ ] CloudWatch dashboard `college-events-api-dev-dashboard` with the error spike of the
-  rollback demo (13 Dec, about 19:38–19:42 IST; set the time range to cover it): screenshot `dashboard-dev.png`.
+- [x] Dashboard `college-events-api-dev-dashboard`, 14:00–14:20 **UTC** (19:30–19:50 IST), the rollback window:
+  [requests, latency, Lambda and DynamoDB](screenshots/dashboard-dev-rollback-window.png) shows the 5xx and Lambda
+  error bump at 14:08 UTC (the 12 failed canary requests). The request-count peak at 14:06–14:07 is two
+  `traffic.sh dev` runs overlapping for a minute, not user load.
+  [Alarm status](screenshots/dashboard-dev-alarms.png) shows all four alarms back to **OK** after the rollback.
 
 ### API tests (criterion 2)
 - [x] newman against dev, 16 requests, 34 assertions, 0 failed: [newman-dev.xml](newman-dev.xml) (JUnit),
