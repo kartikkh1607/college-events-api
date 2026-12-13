@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="College Events API (UC06)" tests="16" time="0.950">
+  <testsuite name="Health check" id="710ade80-2f23-5b22-93e5-95cd2ad8aa8f" timestamp="2026-12-13T13:14:38.878Z" tests="4" failures="0" errors="0" time="0.172">
+    <testcase name="status is 200" time="0.172" classname="HealthCheck"/>
+    <testcase name="status is ok" time="0.172" classname="HealthCheck"/>
+    <testcase name="version is reported" time="0.172" classname="HealthCheck"/>
+    <testcase name="X-App-Version header matches" time="0.172" classname="HealthCheck"/>
+  </testsuite>
+  <testsuite name="Create event without token -> 401" id="463cd677-8530-5909-9dac-92b9f3ea2946" timestamp="2026-12-13T13:14:38.878Z" tests="1" failures="0" errors="0" time="0.044">
+    <testcase name="status is 401" time="0.044" classname="CreateEventWithoutToken401"/>
+  </testsuite>
+  <testsuite name="Create event with wrong token -> 401" id="1af80aca-3d10-53ae-846e-f6aaa88e0b7a" timestamp="2026-12-13T13:14:38.878Z" tests="1" failures="0" errors="0" time="0.057">
+    <testcase name="status is 401" time="0.057" classname="CreateEventWithWrongToken401"/>
+  </testsuite>
+  <testsuite name="Create event with invalid body -> 400" id="1eb27542-9ce1-5440-aca1-c29598f90953" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.045">
+    <testcase name="status is 400" time="0.045" classname="CreateEventWithInvalidBody400"/>
+    <testcase name="validation errors are listed" time="0.045" classname="CreateEventWithInvalidBody400"/>
+  </testsuite>
+  <testsuite name="Create event with invalid JSON -> 400" id="520f5c66-20f7-50d5-b6da-a42715e1e5f6" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.038">
+    <testcase name="status is 400" time="0.038" classname="CreateEventWithInvalidJson400"/>
+    <testcase name="message explains the JSON error" time="0.038" classname="CreateEventWithInvalidJson400"/>
+  </testsuite>
+  <testsuite name="Create event" id="ae95b401-9db3-5520-8771-5afa7d112baa" timestamp="2026-12-13T13:14:38.878Z" tests="3" failures="0" errors="0" time="0.062">
+    <testcase name="status is 201" time="0.062" classname="CreateEvent"/>
+    <testcase name="event has an id and created_at" time="0.062" classname="CreateEvent"/>
+    <testcase name="fields are stored as sent" time="0.062" classname="CreateEvent"/>
+  </testsuite>
+  <testsuite name="List events" id="cb05237a-c4e0-5b7b-afe7-d5d4ded742ba" timestamp="2026-12-13T13:14:38.878Z" tests="3" failures="0" errors="0" time="0.048">
+    <testcase name="status is 200" time="0.048" classname="ListEvents"/>
+    <testcase name="body has count and events" time="0.048" classname="ListEvents"/>
+    <testcase name="at most 50 events, sorted by date" time="0.048" classname="ListEvents"/>
+  </testsuite>
+  <testsuite name="Get event" id="396d2991-73cf-5f73-a85e-a6ec751bc918" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.043">
+    <testcase name="status is 200" time="0.043" classname="GetEvent"/>
+    <testcase name="returns the created event" time="0.043" classname="GetEvent"/>
+  </testsuite>
+  <testsuite name="Update event without token -> 401" id="59227152-9b98-50ce-ab71-878760ef9ddb" timestamp="2026-12-13T13:14:38.878Z" tests="1" failures="0" errors="0" time="0.045">
+    <testcase name="status is 401" time="0.045" classname="UpdateEventWithoutToken401"/>
+  </testsuite>
+  <testsuite name="Update event with invalid body -> 400" id="197dac14-5b1f-55f7-a6f9-d7cacfba354a" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.040">
+    <testcase name="status is 400" time="0.040" classname="UpdateEventWithInvalidBody400"/>
+    <testcase name="validation errors are listed" time="0.040" classname="UpdateEventWithInvalidBody400"/>
+  </testsuite>
+  <testsuite name="Update event" id="f51af803-ae63-582d-8257-c9484b7213b2" timestamp="2026-12-13T13:14:38.878Z" tests="4" failures="0" errors="0" time="0.065">
+    <testcase name="status is 200" time="0.065" classname="UpdateEvent"/>
+    <testcase name="all fields replaced" time="0.065" classname="UpdateEvent"/>
+    <testcase name="id and created_at kept" time="0.065" classname="UpdateEvent"/>
+    <testcase name="updated_at is set" time="0.065" classname="UpdateEvent"/>
+  </testsuite>
+  <testsuite name="Delete event without token -> 401" id="e14de069-50af-5296-aa62-5c4c386312c3" timestamp="2026-12-13T13:14:38.878Z" tests="1" failures="0" errors="0" time="0.049">
+    <testcase name="status is 401" time="0.049" classname="DeleteEventWithoutToken401"/>
+  </testsuite>
+  <testsuite name="Delete event" id="14fbda54-acd9-5d6e-b2a9-8144977025eb" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.061">
+    <testcase name="status is 204" time="0.061" classname="DeleteEvent"/>
+    <testcase name="body is empty" time="0.061" classname="DeleteEvent"/>
+  </testsuite>
+  <testsuite name="Get deleted event -> 404" id="8f1ba1a4-0363-5370-a73f-cde7cd89e921" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.057">
+    <testcase name="status is 404" time="0.057" classname="GetDeletedEvent404"/>
+    <testcase name="message is Event not found" time="0.057" classname="GetDeletedEvent404"/>
+  </testsuite>
+  <testsuite name="Update deleted event -> 404" id="a9310b11-6f6a-5cd9-a538-7ba108bd6b09" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.080">
+    <testcase name="status is 404" time="0.080" classname="UpdateDeletedEvent404"/>
+    <testcase name="message is Event not found" time="0.080" classname="UpdateDeletedEvent404"/>
+  </testsuite>
+  <testsuite name="Delete deleted event -> 404" id="0e05f2f9-1e74-531d-afa9-3e39e548f2de" timestamp="2026-12-13T13:14:38.878Z" tests="2" failures="0" errors="0" time="0.044">
+    <testcase name="status is 404" time="0.044" classname="DeleteDeletedEvent404"/>
+    <testcase name="message is Event not found" time="0.044" classname="DeleteDeletedEvent404"/>
+  </testsuite>
+</testsuites>

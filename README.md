@@ -115,6 +115,7 @@ this reason.
 ├── src/events/app.py        # API handlers (read_handler, write_handler)
 ├── src/hooks/hooks.py       # CodeDeploy pre-traffic hook
 ├── tests/unit/test_app.py   # pytest unit tests (run in the pipeline)
+├── postman/                 # API test collection + empty dev environment (run with newman)
 ├── scripts/
 │   ├── deploy-pipeline.sh   # one-time pipeline creation
 │   ├── smoke.sh [dev|prod]  # end-to-end check of the live API
@@ -162,6 +163,34 @@ The functions do not use reserved concurrency. The project account's Lambda conc
 10, and AWS always keeps 10 executions unreserved, so nothing can be reserved. API Gateway
 throttling per environment (dev 10 rps, prod 50 rps) caps the load instead. checkov's
 `CKV_AWS_115` is skipped on each function's `Metadata` for this reason.
+
+### API tests (Postman / newman)
+
+`postman/college-events-api.postman_collection.json` (Postman v2.1) has a request for every route
+and checks status codes and body shape, including the error cases: create without a token or
+with a wrong token (401), invalid body or JSON (400), and GET/PUT/DELETE of a deleted event (404).
+Run it top to bottom: the create request saves the new `id` into `{{eventId}}` for the
+requests after it, and the run deletes the event it created.
+
+`postman/dev.postman_environment.json` holds only empty `baseUrl` and `adminToken` (marked
+secret). Pass the real values on the command line so they never land in a file:
+
+```bash
+STACK=college-events-api-dev
+out() { aws cloudformation describe-stacks --stack-name $STACK \
+          --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+API_URL="$(out ApiUrl)"
+ADMIN_TOKEN="$(aws secretsmanager get-secret-value --secret-id "$(out AdminTokenSecretArn)" \
+                 --query SecretString --output text)"
+
+npx newman run postman/college-events-api.postman_collection.json \
+  -e postman/dev.postman_environment.json \
+  --env-var baseUrl="$API_URL" --env-var adminToken="$ADMIN_TOKEN" \
+  --reporters cli,junit --reporter-junit-export docs/evidence/newman-dev.xml
+```
+
+In the Postman app: import both files, paste the values into the environment's *Current value*
+column (not *Initial value*, which is the one that gets shared or exported), and run the collection.
 
 ## 6. Deployment strategy
 
