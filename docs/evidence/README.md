@@ -63,9 +63,9 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
 - [x] Impact limited to the canary slice: [rollback-dev-traffic-summary.txt](rollback-dev-traffic-summary.txt)
   (530 OK, 12 errors). After rollback, dev `/health` and prod `/health` both return `1.2.0`.
 - [ ] Screenshot `rollback-codedeploy.png` of `d-9U2QM527M` (Stopped, rolled back).
-- [ ] SNS alarm email: screenshot `sns-alarm-email.png`. **The dev email subscription is still
-  "PendingConfirmation"**, so click *Confirm subscription* in the email from AWS Notifications first,
-  or no alarm email will arrive. Same for prod once it is deployed.
+- [x] SNS email subscriptions **Confirmed** for both dev and prod alert topics.
+- [ ] SNS alarm email: screenshot `sns-alarm-email.png` of the "ALARM: … ReadNewVersionErrorsAlarm"
+  email from the rollback demo (if it arrived), or from the next rollback demo.
 
 ### Monitoring (criterion 6)
 - [ ] CloudWatch dashboard `college-events-api-dev-dashboard` with the error spike of the
@@ -81,9 +81,9 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
   (`cfn-lint`, `bandit -r src`, `checkov ...`, `python -m pytest -q`) as `local-gate.png`.
 
 ### Cost and hygiene (criterion 7)
-- [ ] AWS Pricing Calculator export for the setup in [../cost-estimate.md](../cost-estimate.md):
-  `pricing-calculator.pdf` (by hand). The estimate is unchanged by the CRUD release and Phase 3 added no
-  resources (the permissions boundary is documented, not deployed).
+- [x] AWS Pricing Calculator export: [pricing-calculator.pdf](pricing-calculator.pdf), Mumbai,
+  **$4.80/month, $0 upfront** (summary in [../cost-estimate.md](../cost-estimate.md)). The CRUD
+  release added no resources, and neither did Phase 3 (the permissions boundary is documented, not deployed).
 - [x] Tags: [tagged-resources.txt](tagged-resources.txt), every resource tagged `Project=college-events-api`.
   KMS keys from earlier failed deploys still appear here while they are *pending deletion*
   (7-day window). AWS does not charge for them, and they disappear on their own.
