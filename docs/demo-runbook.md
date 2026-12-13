@@ -1,5 +1,8 @@
 # Live demo runbook (about 18 minutes)
 
+> **Run every command in Git Bash, not PowerShell.** The scripts are bash (`./scripts/*.sh`) and
+> the steps use `sed`, `curl` and bash syntax that PowerShell does not understand.
+
 Keep four windows open: a terminal, the GitHub **Actions** tab, the CodePipeline page, and the
 CloudWatch dashboard of the **dev** stack. Record the screen as a backup in case the internet fails during the evaluation.
 
@@ -128,7 +131,7 @@ dev traffic this buggy release would reach the Approval stage, and only the huma
 - IAM: show the read function role has only DynamoDB read actions and `kms:Decrypt` via DynamoDB.
 - Secrets: show the secret in Secrets Manager (encryption key = the stack's key) and that the repo has
   no keys (`git grep -i "AKIA"` returns nothing).
-- Cost: show the Budget alert and `docs/cost-estimate.md`.
+- Cost: show `docs/cost-estimate.md` and the Pricing Calculator export (`docs/evidence/pricing-calculator.pdf`, $4.80/month).
 
 ## After the evaluation
 Run `./scripts/cleanup.sh all` and take a screenshot of its output as clean-up evidence.
