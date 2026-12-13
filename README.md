@@ -120,11 +120,13 @@ this reason.
 │   ├── deploy-pipeline.sh   # one-time pipeline creation
 │   ├── smoke.sh [dev|prod]  # end-to-end check of the live API
 │   ├── traffic.sh [dev|prod] [seconds]  # generates traffic during a canary
+│   ├── collect-evidence.sh  # saves CLI evidence (account ID redacted) into docs/evidence/
 │   └── cleanup.sh [dev|prod|all]        # deletes a stage, or everything + prints evidence
 └── docs/
     ├── architecture.png
     ├── demo-runbook.md      # step-by-step live demo, including the rollback
     ├── cost-estimate.md
+    ├── evidence/            # evidence pack: checklist, newman results, CLI outputs
     └── viva-prep.md
 ```
 
@@ -303,6 +305,9 @@ few US dollars at most, mostly covered by the Free Tier.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `ci:`).
 
 ## 11. Rubric mapping
+
+Evidence for each criterion (CLI outputs, test results and the screenshot checklist) is in
+[docs/evidence/README.md](docs/evidence/README.md).
 
 | Criterion (marks) | Where to look |
 |---|---|
