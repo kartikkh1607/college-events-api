@@ -1,0 +1,136 @@
+# Local gate with the Plan B tools (.venv), 2026-12-13T15:02Z, commit 1b65a88
+# Same steps as buildspec.yml / the GitHub Actions release workflow
+
+$ sam --version
+SAM CLI, version 1.175.0
+$ checkov --version
+3.2.459
+
+$ cfn-lint template.yaml pipeline/pipeline.yaml
+(no findings)
+
+$ bandit -r src
+Run started:2026-12-13 15:02:31.318758+00:00
+
+Test results:
+	No issues identified.
+
+Code scanned:
+	Total lines of code: 245
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 0
+Files skipped (0):
+
+$ checkov -f template.yaml -f pipeline/pipeline.yaml --framework cloudformation
+cloudformation scan results:
+Passed checks: 60, Failed checks: 0, Skipped checks: 14
+Check: CKV_AWS_33: "Ensure KMS key policy does not contain wildcard (*) principal"
+Check: CKV_AWS_7: "Ensure rotation for customer created CMKs is enabled"
+Check: CKV_AWS_28: "Ensure DynamoDB point in time recovery (backup) is enabled"
+Check: CKV_AWS_119: "Ensure DynamoDB Tables are encrypted using a KMS Customer Managed CMK"
+Check: CKV_AWS_149: "Ensure that Secrets Manager secret is encrypted using KMS CMK"
+Check: CKV_AWS_95: "Ensure API Gateway V2 has Access Logging enabled"
+Check: CKV_AWS_158: "Ensure that CloudWatch Log Group is encrypted by KMS"
+Check: CKV_AWS_66: "Ensure that CloudWatch Log Group specifies retention days"
+Check: CKV_AWS_363: "Ensure Lambda Runtime is not deprecated"
+Check: CKV_AWS_45: "Ensure no hard-coded secrets exist in Lambda environment"
+Check: CKV_AWS_363: "Ensure Lambda Runtime is not deprecated"
+Check: CKV_AWS_45: "Ensure no hard-coded secrets exist in Lambda environment"
+Check: CKV_AWS_363: "Ensure Lambda Runtime is not deprecated"
+Check: CKV_AWS_45: "Ensure no hard-coded secrets exist in Lambda environment"
+Check: CKV_AWS_158: "Ensure that CloudWatch Log Group is encrypted by KMS"
+Check: CKV_AWS_66: "Ensure that CloudWatch Log Group specifies retention days"
+Check: CKV_AWS_158: "Ensure that CloudWatch Log Group is encrypted by KMS"
+Check: CKV_AWS_66: "Ensure that CloudWatch Log Group specifies retention days"
+Check: CKV_AWS_158: "Ensure that CloudWatch Log Group is encrypted by KMS"
+Check: CKV_AWS_66: "Ensure that CloudWatch Log Group specifies retention days"
+Check: CKV_AWS_26: "Ensure all data stored in the SNS topic is encrypted"
+Check: CKV_AWS_53: "Ensure S3 bucket has block public ACLs enabled"
+Check: CKV_AWS_54: "Ensure S3 bucket has block public policy enabled"
+Check: CKV_AWS_19: "Ensure the S3 bucket has server-side-encryption enabled"
+Check: CKV_AWS_55: "Ensure S3 bucket has ignore public ACLs enabled"
+Check: CKV_AWS_20: "Ensure the S3 bucket does not allow READ permissions to everyone"
+Check: CKV_AWS_57: "Ensure the S3 bucket does not allow WRITE permissions to everyone"
+Check: CKV_AWS_56: "Ensure S3 bucket has RestrictPublicBuckets enabled"
+Check: CKV_AWS_33: "Ensure KMS key policy does not contain wildcard (*) principal"
+Check: CKV_AWS_7: "Ensure rotation for customer created CMKs is enabled"
+Check: CKV_AWS_158: "Ensure that CloudWatch Log Group is encrypted by KMS"
+Check: CKV_AWS_66: "Ensure that CloudWatch Log Group specifies retention days"
+Check: CKV_AWS_62: "Ensure no IAM policies that allow full "*-*" administrative privileges are not created"
+Check: CKV_AWS_107: "Ensure IAM policies does not allow credentials exposure"
+Check: CKV_AWS_108: "Ensure IAM policies does not allow data exfiltration"
+Check: CKV_AWS_109: "Ensure IAM policies does not allow permissions management without constraints"
+Check: CKV_AWS_110: "Ensure IAM policies does not allow privilege escalation"
+Check: CKV_AWS_61: "Ensure AWS IAM policy does not allow assume role permission across all services"
+Check: CKV_AWS_60: "Ensure IAM role allows only specific services or principals to assume it"
+Check: CKV_AWS_63: "Ensure no IAM policies documents allow "*" as a statement's actions"
+Check: CKV_AWS_111: "Ensure IAM policies does not allow write access without constraints"
+Check: CKV_AWS_78: "Ensure that CodeBuild Project encryption is not disabled"
+Check: CKV_AWS_62: "Ensure no IAM policies that allow full "*-*" administrative privileges are not created"
+Check: CKV_AWS_107: "Ensure IAM policies does not allow credentials exposure"
+Check: CKV_AWS_108: "Ensure IAM policies does not allow data exfiltration"
+Check: CKV_AWS_109: "Ensure IAM policies does not allow permissions management without constraints"
+Check: CKV_AWS_110: "Ensure IAM policies does not allow privilege escalation"
+Check: CKV_AWS_61: "Ensure AWS IAM policy does not allow assume role permission across all services"
+Check: CKV_AWS_60: "Ensure IAM role allows only specific services or principals to assume it"
+Check: CKV_AWS_63: "Ensure no IAM policies documents allow "*" as a statement's actions"
+Check: CKV_AWS_111: "Ensure IAM policies does not allow write access without constraints"
+Check: CKV_AWS_62: "Ensure no IAM policies that allow full "*-*" administrative privileges are not created"
+Check: CKV_AWS_107: "Ensure IAM policies does not allow credentials exposure"
+Check: CKV_AWS_108: "Ensure IAM policies does not allow data exfiltration"
+Check: CKV_AWS_109: "Ensure IAM policies does not allow permissions management without constraints"
+Check: CKV_AWS_110: "Ensure IAM policies does not allow privilege escalation"
+Check: CKV_AWS_61: "Ensure AWS IAM policy does not allow assume role permission across all services"
+Check: CKV_AWS_60: "Ensure IAM role allows only specific services or principals to assume it"
+Check: CKV_AWS_63: "Ensure no IAM policies documents allow "*" as a statement's actions"
+Check: CKV_AWS_111: "Ensure IAM policies does not allow write access without constraints"
+Check: CKV_AWS_116: "Ensure that AWS Lambda function is configured for a Dead Letter Queue(DLQ)"
+	SKIPPED for resource: AWS::Serverless::Function.EventsReadFunction
+Check: CKV_AWS_173: "Check encryption settings for Lambda environment variable"
+	SKIPPED for resource: AWS::Serverless::Function.EventsReadFunction
+Check: CKV_AWS_115: "Ensure that AWS Lambda function is configured for function-level concurrent execution limit"
+	SKIPPED for resource: AWS::Serverless::Function.EventsReadFunction
+Check: CKV_AWS_117: "Ensure that AWS Lambda function is configured inside a VPC"
+	SKIPPED for resource: AWS::Serverless::Function.EventsReadFunction
+Check: CKV_AWS_116: "Ensure that AWS Lambda function is configured for a Dead Letter Queue(DLQ)"
+	SKIPPED for resource: AWS::Serverless::Function.EventsWriteFunction
+Check: CKV_AWS_173: "Check encryption settings for Lambda environment variable"
+	SKIPPED for resource: AWS::Serverless::Function.EventsWriteFunction
+Check: CKV_AWS_115: "Ensure that AWS Lambda function is configured for function-level concurrent execution limit"
+	SKIPPED for resource: AWS::Serverless::Function.EventsWriteFunction
+Check: CKV_AWS_117: "Ensure that AWS Lambda function is configured inside a VPC"
+	SKIPPED for resource: AWS::Serverless::Function.EventsWriteFunction
+Check: CKV_AWS_116: "Ensure that AWS Lambda function is configured for a Dead Letter Queue(DLQ)"
+	SKIPPED for resource: AWS::Serverless::Function.PreTrafficHookFunction
+Check: CKV_AWS_173: "Check encryption settings for Lambda environment variable"
+	SKIPPED for resource: AWS::Serverless::Function.PreTrafficHookFunction
+Check: CKV_AWS_115: "Ensure that AWS Lambda function is configured for function-level concurrent execution limit"
+	SKIPPED for resource: AWS::Serverless::Function.PreTrafficHookFunction
+Check: CKV_AWS_117: "Ensure that AWS Lambda function is configured inside a VPC"
+	SKIPPED for resource: AWS::Serverless::Function.PreTrafficHookFunction
+Check: CKV_AWS_18: "Ensure the S3 bucket has access logging enabled"
+	SKIPPED for resource: AWS::S3::Bucket.ArtifactBucket
+Check: CKV_AWS_21: "Ensure the S3 bucket has versioning enabled"
+	SKIPPED for resource: AWS::S3::Bucket.ArtifactBucket
+
+$ python -m pytest -q
+.........................                                                [100%]
+25 passed in 0.60s
+
+$ sam validate --lint
+C:\Users\KARTIK\OneDrive\Desktop\college-events-api\template.yaml is a valid SAM Template
+
+$ sam build
+Build Succeeded
