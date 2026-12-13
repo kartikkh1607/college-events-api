@@ -4,8 +4,11 @@ Region: ap-south-1 (Mumbai). Assumed usage for the project period (about one mon
 around 20 pipeline runs and fewer than 50,000 API requests, with **two application stacks**
 (dev and prod) and one pipeline stack.
 
-Prices change. Before submitting, confirm these figures in the
-[AWS Pricing Calculator](https://calculator.aws/) and attach the calculator export or screenshot.
+**AWS Pricing Calculator estimate (Mumbai): $4.80/month, $0 upfront.** The export is in
+[evidence/pricing-calculator.pdf](evidence/pricing-calculator.pdf): KMS 3 keys $3.03, CloudWatch $0.87,
+Secrets Manager $0.85, API Gateway HTTP API $0.05, and Lambda, DynamoDB and SNS $0.00.
+CodePipeline, CodeBuild, S3 and X-Ray are not in the export, because at this usage they stay within
+the Free Tier.
 
 | Service | Pricing model | Expected usage | Expected cost |
 |---|---|---|---|
