@@ -48,6 +48,12 @@ BUCKET="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$A
 if [ -n "$BUCKET" ] && [ "$BUCKET" != "None" ]; then
   aws s3 rm "s3://$BUCKET" --recursive --region "$REGION"
 fi
+# The release source bucket (artifact.zip from GitHub Actions) is versioned.
+SOURCE_BUCKET="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$APP-pipeline" \
+  --query "Stacks[0].Outputs[?OutputKey=='SourceBucketName'].OutputValue" --output text 2>/dev/null || true)"
+if [ -n "$SOURCE_BUCKET" ] && [ "$SOURCE_BUCKET" != "None" ]; then
+  empty_versioned_bucket "$SOURCE_BUCKET"
+fi
 
 echo "3/5 Deleting pipeline stack..."
 delete_stack "$APP-pipeline"

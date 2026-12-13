@@ -1,10 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   UC06 - CI/CD pipeline for the College Events API.
-  GitHub push -> CodeBuild (lint + security scan + unit tests + sam package)
-  -> Deploy-Dev (stack <AppStackName>-dev) -> Manual Approval
-  -> Deploy-Prod (stack <AppStackName>-prod). Each deploy triggers the
-  CodeDeploy canary defined in template.yaml.
+  GitHub push -> GitHub Actions (lint + security scan + unit tests + sam package,
+  AWS access through OIDC, no stored keys) -> artifact.zip in a versioned S3 source
+  bucket -> EventBridge -> CodePipeline: Deploy-Dev (stack <AppStackName>-dev)
+  -> Manual Approval -> Deploy-Prod (stack <AppStackName>-prod). Each deploy
+  triggers the CodeDeploy canary defined in template.yaml.
 
 Parameters:
   GitHubRepo:
@@ -13,6 +14,18 @@ Parameters:
   BranchName:
     Type: String
     Default: main
+    Description: The only branch whose GitHub Actions runs may publish a release.
+  GitHubOwnerId:
+    Type: String
+    AllowedPattern: "^[0-9]+$"
+    Description: >
+      Numeric ID of the repository owner (gh api repos/<owner>/<repo> --jq .owner.id).
+      Part of GitHub's immutable OIDC subject, so a renamed or re-created repository
+      with the same name cannot assume the release role.
+  GitHubRepositoryId:
+    Type: String
+    AllowedPattern: "^[0-9]+$"
+    Description: Numeric ID of the repository (gh api repos/<owner>/<repo> --jq .id).
   AppStackName:
     Type: String
     Default: college-events-api
@@ -94,7 +107,7 @@ Resources:
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Properties:
-      Description: College Events API pipeline - CodeBuild log group
+      Description: College Events API pipeline - release source bucket and build log group
       EnableKeyRotation: true
       PendingWindowInDays: 7
       KeyPolicy:
@@ -122,6 +135,169 @@ Resources:
         - { Key: Project, Value: college-events-api }
         - { Key: UseCase, Value: UC06 }
 
+  # ------------------------------------------------------------ release source
+  # GitHub Actions uploads artifact.zip (packaged.yaml + build-info.json) here after the
+  # gate passes. Versioned, so every release is kept and the pipeline records the exact
+  # object version it deployed. EventBridge notifications start the pipeline.
+  SourceBucket:
+    Type: AWS::S3::Bucket
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_18
+            comment: >-
+              Holds only release artifacts written by one role (GitHub Actions through OIDC).
+              Each upload is versioned and starts a recorded pipeline execution; management
+              actions are recorded by CloudTrail. Access logging would need a second bucket.
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt PipelineKey.Arn
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-releases
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+      Tags:
+        - { Key: Project, Value: college-events-api }
+        - { Key: UseCase, Value: UC06 }
+
+  SourceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SourceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt SourceBucket.Arn
+              - !Sub "${SourceBucket.Arn}/*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+
+  # GitHub's OIDC identity provider: Actions jobs get short-lived AWS credentials
+  # by presenting a signed token. No AWS access keys are stored in GitHub.
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+      Tags:
+        - { Key: Project, Value: college-events-api }
+
+  # Assumed by the GitHub Actions release job. The trust policy accepts only tokens
+  # minted for sts.amazonaws.com by a push to <BranchName> of this exact repository,
+  # identified by owner ID and repository ID (GitHub's immutable subject format).
+  # It can only upload: the packaged Lambda code (sam/*) and artifact.zip.
+  GitHubActionsReleaseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: GitHub Actions (OIDC) - upload the packaged release for CodePipeline
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHubOidcProvider }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub
+                  - "repo:${Owner}@${GitHubOwnerId}/${Name}@${GitHubRepositoryId}:ref:refs/heads/${BranchName}"
+                  - Owner: !Select [0, !Split ["/", !Ref GitHubRepo]]
+                    Name: !Select [1, !Split ["/", !Ref GitHubRepo]]
+      Policies:
+        - PolicyName: upload-release-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PublishReleaseArtifact
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${SourceBucket.Arn}/artifact.zip"
+              # sam package checks for and uploads the Lambda code zips under sam/<commit>/
+              - Sid: PackageLambdaCode
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "${ArtifactBucket.Arn}/sam/*"
+              # The source bucket is encrypted with the pipeline key; uploads need a data key.
+              - Sid: EncryptReleaseArtifact
+                Effect: Allow
+                Action: kms:GenerateDataKey
+                Resource: !GetAtt PipelineKey.Arn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com"
+      Tags:
+        - { Key: Project, Value: college-events-api }
+
+  # A new artifact.zip in the source bucket starts the pipeline (instead of polling).
+  ReleaseUploadedRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Start the pipeline when GitHub Actions uploads a new artifact.zip
+      State: ENABLED
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail:
+          bucket:
+            name: [!Ref SourceBucket]
+          object:
+            key: [artifact.zip]
+      Targets:
+        - Id: codepipeline
+          Arn: !Sub "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${Pipeline}"
+          RoleArn: !GetAtt EventsStartPipelineRole.Arn
+
+  EventsStartPipelineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: start-this-pipeline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: codepipeline:StartPipelineExecution
+                Resource: !Sub "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${Pipeline}"
+      Tags:
+        - { Key: Project, Value: college-events-api }
+
   BuildLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -130,6 +306,10 @@ Resources:
       KmsKeyId: !GetAtt PipelineKey.Arn
 
   # ---------------------------------------------------------------- build
+  # NOT USED BY THE PIPELINE. This account's CodeBuild quota for concurrent builds is 0
+  # (docs/evidence/codebuild-quota-error.txt), so CodeBuild cannot start a build. The
+  # same gate runs in GitHub Actions (.github/workflows/release.yml). The project and
+  # buildspec.yml are kept so the Build stage can return once AWS raises the quota.
   CodeBuildRole:
     Type: AWS::IAM::Role
     Properties:
@@ -480,16 +660,22 @@ Resources:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
-                Action: codestar-connections:UseConnection
-                Resource: !Ref GitHubConnection
-              - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:GetObjectVersion, s3:GetBucketVersioning]
                 Resource:
                   - !GetAtt ArtifactBucket.Arn
                   - !Sub "${ArtifactBucket.Arn}/*"
+              # S3 source action: read the release artifact (a specific object version).
               - Effect: Allow
-                Action: [codebuild:StartBuild, codebuild:BatchGetBuilds]
-                Resource: !GetAtt BuildProject.Arn
+                Action: [s3:GetObject, s3:GetObjectVersion, s3:GetBucketVersioning, s3:GetBucketLocation]
+                Resource:
+                  - !GetAtt SourceBucket.Arn
+                  - !Sub "${SourceBucket.Arn}/artifact.zip"
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:DescribeKey]
+                Resource: !GetAtt PipelineKey.Arn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "s3.${AWS::Region}.amazonaws.com"
               - Effect: Allow
                 Action:
                   - cloudformation:CreateStack
@@ -523,24 +709,16 @@ Resources:
         Type: S3
         Location: !Ref ArtifactBucket
       Stages:
+        # The build (gate + sam package) runs in GitHub Actions; its output arrives here
+        # as artifact.zip. EventBridge starts the pipeline, so polling is off.
         - Name: Source
           Actions:
-            - Name: GitHub
-              ActionTypeId: { Category: Source, Owner: AWS, Provider: CodeStarSourceConnection, Version: "1" }
+            - Name: ReleaseArtifact
+              ActionTypeId: { Category: Source, Owner: AWS, Provider: S3, Version: "1" }
               Configuration:
-                ConnectionArn: !Ref GitHubConnection
-                FullRepositoryId: !Ref GitHubRepo
-                BranchName: !Ref BranchName
-                OutputArtifactFormat: CODE_ZIP
-                DetectChanges: true
-              OutputArtifacts: [{ Name: SourceOutput }]
-        - Name: Build
-          Actions:
-            - Name: LintTestPackage
-              ActionTypeId: { Category: Build, Owner: AWS, Provider: CodeBuild, Version: "1" }
-              Configuration:
-                ProjectName: !Ref BuildProject
-              InputArtifacts: [{ Name: SourceOutput }]
+                S3Bucket: !Ref SourceBucket
+                S3ObjectKey: artifact.zip
+                PollForSourceChanges: false
               OutputArtifacts: [{ Name: BuildOutput }]
         # The same packaged template goes to dev first. A canary that fails in dev
         # rolls back there and the pipeline stops, so the change never reaches prod.
@@ -580,8 +758,14 @@ Resources:
 
 Outputs:
   ConnectionArn:
-    Description: Approve this connection once in the console before the first run
+    Description: GitHub connection (not used by the pipeline since the build moved to GitHub Actions)
     Value: !Ref GitHubConnection
+  SourceBucketName:
+    Description: GitHub Actions uploads artifact.zip here (repository variable SOURCE_BUCKET)
+    Value: !Ref SourceBucket
+  GitHubActionsRoleArn:
+    Description: Role assumed by GitHub Actions through OIDC (repository variable AWS_ROLE_ARN)
+    Value: !GetAtt GitHubActionsReleaseRole.Arn
   PipelineUrl:
     Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/codesuite/codepipeline/pipelines/${Pipeline}/view?region=${AWS::Region}"
   ArtifactBucketName:
