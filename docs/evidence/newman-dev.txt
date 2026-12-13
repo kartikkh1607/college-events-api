@@ -1,0 +1,107 @@
+(node:20504) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+College Events API (UC06)
+
+→ Health check
+  GET https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/health [200 OK, 225B, 172ms]
+  √  status is 200
+  √  status is ok
+  √  version is reported
+  √  X-App-Version header matches
+
+→ Create event without token -> 401
+  POST https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [401 Unauthorized, 253B, 44ms]
+  √  status is 401
+
+→ Create event with wrong token -> 401
+  POST https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [401 Unauthorized, 253B, 57ms]
+  √  status is 401
+
+→ Create event with invalid body -> 400
+  POST https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [400 Bad Request, 379B, 45ms]
+  √  status is 400
+  √  validation errors are listed
+
+→ Create event with invalid JSON -> 400
+  POST https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [400 Bad Request, 236B, 38ms]
+  √  status is 400
+  √  message explains the JSON error
+
+→ Create event
+  POST https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [201 Created, 382B, 62ms]
+  √  status is 201
+  √  event has an id and created_at
+  √  fields are stored as sent
+
+→ List events
+  GET https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events [200 OK, 403B, 48ms]
+  √  status is 200
+  √  body has count and events
+  √  at most 50 events, sorted by date
+
+→ Get event
+  GET https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [200 OK, 377B, 43ms]
+  √  status is 200
+  √  returns the created event
+
+→ Update event without token -> 401
+  PUT https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [401 Unauthorized, 253B, 45ms]
+  √  status is 401
+
+→ Update event with invalid body -> 400
+  PUT https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [400 Bad Request, 278B, 40ms]
+  √  status is 400
+  √  validation errors are listed
+
+→ Update event
+  PUT https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [200 OK, 431B, 65ms]
+  √  status is 200
+  √  all fields replaced
+  √  id and created_at kept
+  √  updated_at is set
+
+→ Delete event without token -> 401
+  DELETE https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [401 Unauthorized, 253B, 49ms]
+  √  status is 401
+
+→ Delete event
+  DELETE https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [204 No Content, 145B, 61ms]
+  √  status is 204
+  √  body is empty
+
+→ Get deleted event -> 404
+  GET https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [404 Not Found, 226B, 57ms]
+  √  status is 404
+  √  message is Event not found
+
+→ Update deleted event -> 404
+  PUT https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [404 Not Found, 226B, 80ms]
+  √  status is 404
+  √  message is Event not found
+
+→ Delete deleted event -> 404
+  DELETE https://u6je70zvq0.execute-api.ap-south-1.amazonaws.com/events/575969f1-1e4b-4dac-9475-e9019b98bc05 [404 Not Found, 226B, 44ms]
+  √  status is 404
+  √  message is Event not found
+
+┌─────────────────────────┬───────────────────┬───────────────────┐
+│                         │          executed │            failed │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              iterations │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│                requests │                16 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│            test-scripts │                16 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│      prerequest-scripts │                 0 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              assertions │                34 │                 0 │
+├─────────────────────────┴───────────────────┴───────────────────┤
+│ total run duration: 2.2s                                        │
+├─────────────────────────────────────────────────────────────────┤
+│ total data received: 1.47kB (approx)                            │
+├─────────────────────────────────────────────────────────────────┤
+│ average response time: 59ms [min: 38ms, max: 172ms, s.d.: 31ms] │
+└─────────────────────────────────────────────────────────────────┘
