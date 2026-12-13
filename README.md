@@ -217,11 +217,66 @@ Artifacts are versioned as Lambda versions and as packaged templates stored per 
 - Least privilege: the read function can only read the table, and the write function can only write to it (`PutItem`, `UpdateItem`, and `DeleteItem` added explicitly instead of the broader CRUD policy) and read one secret. Each gets only `kms:Decrypt`/`kms:DescribeKey` on its stack's key, and only through DynamoDB or Secrets Manager (`kms:ViaService`). The pipeline, build and CloudFormation roles are separate.
 - CloudFormation deploy role: no `service:*` grants. Each service gets only the actions CloudFormation needs, scoped to resources named `college-events-api-dev-*` / `-prod-*`. It has no IAM access to existing KMS keys: each app stack's key policy grants the role (by ARN, passed as `DeployRoleArn`) the actions it needs on that one key, and an explicit deny keeps it off the pipeline's own key. App roles can only be passed to Lambda and CodeDeploy.
 - The deploy role can attach only the three AWS managed policies SAM uses here (`iam:PolicyARN` condition): `service-role/AWSLambdaBasicExecutionRole`, `AWSXrayWriteOnlyAccess` and `service-role/AWSCodeDeployRoleForLambda`.
-- **Known limitation, inline policies:** the deploy role still needs `iam:PutRolePolicy` on `college-events-api-dev-*` / `-prod-*` roles, because SAM writes each function's permissions as inline policies. IAM cannot limit what an inline policy contains, so anyone who can change the template that the pipeline deploys (in practice, anyone who can push to `main`) could give an app role broader permissions. A **permissions boundary** would close this gap: the deploy role would be allowed to create and change app roles only if they carry a fixed boundary policy (`iam:PermissionsBoundary` condition), and the boundary caps what those roles can ever do (for example only this stack's table, secret, key and logs), whatever inline policy is added. It was left out to keep the coursework template simple; until then, every change to `main` should go through a reviewed pull request.
+- **Privilege escalation through inline policies** is the one known gap in the deploy role; see *Known limitations* below.
 - No credentials in code: GitHub access uses an AWS CodeConnections connection, and the admin token is generated inside Secrets Manager.
 - Encryption: TLS on the API. One customer-managed KMS key per stack (rotation on, 7-day deletion window) encrypts DynamoDB, the secret, the SNS topic and every CloudWatch log group. The key policy lets CloudWatch Logs use it only for this stack's log groups (encryption-context condition) lets CloudWatch alarms publish to the encrypted topic, and lets the pipeline's deploy role manage the key. The key policy is used instead of a tag condition because tags on a new key can take up to 5 minutes to count for KMS authorization, which made the first deploy fail with AccessDenied. A local `sam deploy` leaves `DeployRoleArn` empty and the statement is left out. The S3 artifact bucket is encrypted, blocks public access and denies non-TLS requests.
 - Security scanning in every build: `bandit -r src` (Python) and `checkov` (both templates) fail the build on any finding. Accepted exceptions are skipped per resource, with a reason, in that resource's `Metadata: checkov: skip:` (no repo-wide skip list), so a new resource with the same issue still fails the build.
 - Input validation on every write, constant-time token comparison, and API throttling.
+
+### Known limitations
+
+These are stated on purpose: each one has a known fix that was not applied in time for the
+evaluation, because it could not be verified end to end through the pipeline (next item).
+
+1. **The deploy role can write any inline policy onto an app role (privilege escalation).**
+   Statement `ManageOnlyAppRoles` in `pipeline/pipeline.yaml` allows `iam:PutRolePolicy` on roles
+   named `college-events-api-dev-*` / `-prod-*`, because SAM writes each function's permissions as
+   inline policies. IAM cannot limit what an inline policy *contains*, so anyone who can change the
+   template the pipeline deploys (in practice, anyone who can merge to `main`) could give an app
+   role `"Action": "*"`, and the Lambda code would then run with admin rights.
+
+   **The fix is a permissions boundary.** A boundary is a managed policy that sets the *maximum*
+   permissions of a role: the role can do only what both its own policies and the boundary allow.
+   1. Add a managed policy `AppPermissionsBoundary` to the pipeline stack that allows only what the
+      app roles need: DynamoDB item actions on the app tables, `secretsmanager:GetSecretValue` on the
+      app secrets, `kms:Decrypt`/`DescribeKey`/`GenerateDataKey` on the app keys, CloudWatch Logs,
+      X-Ray, `codedeploy:PutLifecycleEventHookExecutionStatus`, `lambda:InvokeFunction` on the app
+      functions, and the actions in `AWSCodeDeployRoleForLambda` (used by SAM's CodeDeploy role).
+   2. Put the boundary on every role the app template creates: `Globals: Function:
+      PermissionsBoundary` for the three functions, and for CodeDeploy a role defined in the
+      template (with the boundary) and passed through `DeploymentPreference.Role`, because SAM does
+      not let you set a boundary on the CodeDeploy role it generates.
+   3. In the deploy role, allow `iam:CreateRole`, `iam:PutRolePolicy`, `iam:DeleteRolePolicy`,
+      `iam:AttachRolePolicy` and `iam:DetachRolePolicy` only with the condition
+      `StringEquals: { iam:PermissionsBoundary: <AppPermissionsBoundary ARN> }`.
+   4. Deny `iam:DeleteRolePermissionsBoundary` and `iam:PutRolePermissionsBoundary`, so the
+      boundary cannot be removed or swapped, and deny `iam:CreatePolicyVersion`,
+      `iam:SetDefaultPolicyVersion`, `iam:DeletePolicyVersion` and `iam:DeletePolicy` on the boundary
+      policy itself, so it cannot be widened. This follows the delegation example in the IAM User
+      Guide ("Permissions boundaries for IAM entities").
+
+   Before merging, confirm with the IAM policy simulator that each of these actions accepts the
+   `iam:PermissionsBoundary` key, then run the pipeline through dev and prod: a wrong boundary
+   fails as AccessDenied only at run time. **Until then:** every change to `main` goes through a
+   reviewed pull request, and the deploy role still cannot touch any role outside the app's name
+   prefix or attach any managed policy other than the three SAM needs.
+
+2. **The pipeline cannot run in this AWS account yet.** New accounts start with a CodeBuild
+   concurrent-build quota of **0**, so the Build stage fails with *"Cannot have more than 0 builds in
+   queue for the account"* before any code runs. The first increase request (Linux/Small to 1) was
+   closed without an increase, and a new Service Quotas / AWS Support request is needed.
+   Until it is granted, the dev and prod stacks are deployed from a workstation with exactly the
+   pipeline's steps: the same local gate (cfn-lint, bandit, checkov, pytest), `sam package` into the
+   pipeline's artifact bucket, and `aws cloudformation deploy` **as the pipeline's
+   `CloudFormationDeployRole`** with the same parameters. That run also exercises every deploy-role
+   permission the pipeline will use, and it found one that was missing (next item).
+   CodeDeploy canaries and alarm rollbacks work the same either way, because CodeDeploy runs them,
+   not CodeBuild.
+
+3. **`apigateway:TagResource` is not in AWS's documented action list.** API Gateway required it
+   when creating the tagged HTTP API stage (the first dev deploy failed with AccessDenied without
+   it). Neither the Service Authorization Reference nor cfn-lint lists the action yet, so cfn-lint
+   rule `W3037` is ignored on `CloudFormationDeployRole` only, with the reason in its `Metadata`.
 
 ## 8. Monitoring
 
@@ -255,7 +310,7 @@ few US dollars at most, mostly covered by the Free Tier.
 | AWS services (12) | Full CRUD API (6 routes, section 1) on API Gateway HTTP API → Lambda → DynamoDB (conditional update/delete); API Gateway, Lambda, DynamoDB, Secrets Manager, **KMS**, CodePipeline, CodeBuild, CodeDeploy, CloudFormation, CloudWatch, SNS, X-Ray, S3 (`template.yaml`, `pipeline/pipeline.yaml`) |
 | IaC and automation (10) | Both templates; per-environment `Mappings`; one template deployed as two stacks; nothing is created by hand except approving the GitHub connection |
 | CI/CD and deployment (10) | `buildspec.yml` (lint, bandit, checkov, pytest), pipeline with Deploy-Dev → Manual Approval → Deploy-Prod, canary + automatic rollback (`docs/demo-runbook.md`) |
-| Security (8) | Section 7: customer-managed KMS key per stack, `kms:ViaService`-scoped Lambda grants, deploy role without `service:*`, security scanning gate, per-resource checkov skips with reasons |
+| Security (8) | Section 7 (incl. *Known limitations*: privilege-escalation gap and the permissions-boundary fix): customer-managed KMS key per stack, `kms:ViaService`-scoped Lambda grants, deploy role without `service:*`, security scanning gate, per-resource checkov skips with reasons |
 | Monitoring (7) | Alarms + dashboard per stack in `template.yaml`, encrypted SNS alerts, rollback demo |
 | Cost and hygiene (3) | `docs/cost-estimate.md` (incl. KMS ≈ $1/key/month), "Why no VPC" cost row, tags, per-env log retention, `scripts/cleanup.sh all` |
 | Docs and Git (5) | This README, Conventional Commit history, `feature/*` branches merged through pull requests |

@@ -207,6 +207,17 @@ month. The key has a 7-day deletion window so a mistake can be undone.
   short-lived build outputs, stored under the commit SHA and deleted after 14 days. CloudTrail already
   records who changed the bucket.
 
+**Can the pipeline's deploy role escalate privileges?**
+Yes, in one way, and I document it (README section 7, *Known limitations*). The deploy role must be
+able to call `iam:PutRolePolicy` on the app's roles, because SAM writes function permissions as inline
+policies, and IAM cannot restrict what an inline policy contains. So a malicious template change could
+give a Lambda role admin rights. The fix is a permissions boundary: a fixed managed policy that caps
+what app roles can ever do. The deploy role may create or change roles only if they carry that boundary
+(`iam:PermissionsBoundary` condition), may not remove or swap it, and may not edit the boundary policy
+itself. I did not merge it before the evaluation because a wrong boundary only fails at deploy time,
+and I could not run the pipeline end to end to prove it. Until then, the mitigation is reviewed pull
+requests into `main` and a deploy role that can only touch roles with the app's name prefix.
+
 ## Monitoring
 
 **What do you monitor?**
