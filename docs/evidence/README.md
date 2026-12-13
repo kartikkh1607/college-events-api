@@ -30,10 +30,11 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
 
 ### Pipeline (criterion 4)
 - [x] **Pipeline run green through Deploy-Prod**: execution `c04846c0` (release 1.2.1), every stage Succeeded,
-  [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt). Screenshot `pipeline-green.png` still to add.
-- [x] CLI: [pipeline-executions.txt](pipeline-executions.txt), [pipeline-state.txt](pipeline-state.txt).
-  **Current state:** Build fails because the account's CodeBuild quota is 0
-  (README section 7, *Known limitations*). Re-run the script once the quota is raised and the pipeline is green.
+  [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt).
+  Screenshots: [all four stages green](screenshots/pipeline-green.png),
+  [Deploy-Prod in progress after approval](screenshots/pipeline-1.2.1-deploy-prod-in-progress.png).
+- [x] Historical (before the move to GitHub Actions): [pipeline-executions.txt](pipeline-executions.txt),
+  [pipeline-state.txt](pipeline-state.txt) show the old Build stage failing on the CodeBuild quota (0).
 - [x] Proof of the quota block: [codebuild-quota-error.txt](codebuild-quota-error.txt), with the
   `AccountLimitExceededException` from the last pipeline run, every Linux build quota at 0, and the quota request history,
   including the new request of 13 Dec 2026 (support case 179717314500416, Linux/Small = 1, pending).
@@ -42,7 +43,7 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
 - [x] Pipeline-equivalent logs (gate → package → deploy as the deploy role):
   [deploy-stage-dev-1.2.0.log](deploy-stage-dev-1.2.0.log), [deploy-stage-prod-1.2.0.log](deploy-stage-prod-1.2.0.log),
   [deploy-stage-dev-1.3.0-buggy.log](deploy-stage-dev-1.3.0-buggy.log) (ends in "Failed to create/update the stack": the rollback).
-  Screenshot `deploy-stage-terminal.png` of a terminal running `./scripts/deploy-stage.sh` stands in for the pipeline screenshot.
+  These came before the pipeline could run; the real pipeline run is above (`c04846c0`).
 
 ### Release pipeline: GitHub Actions → S3 → EventBridge → CodePipeline (criterion 4)
 Since 13 Dec 2026, 20:30 IST the build runs in GitHub Actions (CodeBuild quota 0, see above), and
@@ -67,15 +68,16 @@ CodePipeline + CodeDeploy deploy. Proven end to end with release **1.2.1**:
   [read `d-D1ARNA37M`](github-actions/codedeploy-prod-1.2.1-read.json),
   [write `d-2Z2NFX27M`](github-actions/codedeploy-prod-1.2.1-write.json) (20:56–21:02 IST);
   `traffic.sh prod`: 725 OK, 0 errors. Dev and prod `/health` → `1.2.1`.
-- [ ] Screenshots: the Actions run page (`actions-run.png`), the pipeline green through Deploy-Prod
-  (`pipeline-green.png`), and the prod canary at 10% / 100% (`d-D1ARNA37M`).
+- [x] Screenshots: [Actions run #5 for `1f1a117`, success](screenshots/actions-run.png),
+  [every step green, incl. OIDC credentials, package and publish](screenshots/actions-run-steps.png),
+  [pipeline green through Deploy-Prod](screenshots/pipeline-green.png).
 
 ### Canary release (UC06 deliverable, criterion 4)
 - [x] Canary completed at **100%**, all three steps Succeeded with `LambdaCanary10Percent5Minutes`:
   [dev `d-5A4S0117M`](screenshots/canary-dev-1.2.0-succeeded.png),
   [prod `d-HJMBZ317M`](screenshots/canary-prod-1.2.0-succeeded.png).
-- [ ] Canary **at 10%** (mid-shift): not captured on 13 Dec. Take it during tomorrow's live good release
-  (`canary-10-percent.png`, CodeDeploy > the deployment > *Traffic shifting* while it shows 10%).
+- [x] Canary **at 10%** (mid-shift): [prod 1.2.1, `d-D1ARNA37M`, 90% original / 10% replacement](screenshots/canary-prod-1.2.1-at-10pct.png),
+  pre-traffic hook (`BeforeAllowTraffic`) Succeeded, `AllowTraffic` in progress, 13 Dec 2026 8:57 PM IST.
 - [x] CLI, 1.2.0 canary, `CodeDeployDefault.LambdaCanary10Percent5Minutes`, all Succeeded:
   dev [read](canary-dev-1.2.0-read.json) (`d-5A4S0117M`), [write](canary-dev-1.2.0-write.json) (`d-IUM3JZ07M`);
   prod [read](canary-prod-1.2.0-read.json) (`d-HJMBZ317M`), [write](canary-prod-1.2.0-write.json) (`d-JGFYB117M`).
@@ -113,9 +115,10 @@ CodePipeline + CodeDeploy deploy. Proven end to end with release **1.2.1**:
   [newman-dev.txt](newman-dev.txt) (CLI output). Screenshot `newman-dev.png` of the CLI summary is optional.
 
 ### Security gate (criterion 5)
-- [ ] CodeBuild report with unit tests passed, `bandit` no issues and `checkov` 0 failed: screenshot
-  `codebuild-report.png` once the pipeline runs. Until then, a screenshot of the same gate run locally
-  (`cfn-lint`, `bandit -r src`, `checkov ...`, `python -m pytest -q`) as `local-gate.png`.
+- [x] Gate in the release build (GitHub Actions, replaces the CodeBuild report): cfn-lint, bandit (no issues),
+  checkov (86 passed, 0 failed), 25 unit tests, `sam validate --lint`, `sam build`:
+  [steps](screenshots/actions-run-steps.png), [log excerpt](github-actions/actions-run-1.2.1-excerpt.txt),
+  JUnit report as the run's `unit-test-report` artifact. Same gate locally: [local-gate.txt](local-gate.txt).
 
 ### Cost and hygiene (criterion 7)
 - [x] AWS Pricing Calculator export: [pricing-calculator.pdf](pricing-calculator.pdf), Mumbai,
@@ -124,5 +127,5 @@ CodePipeline + CodeDeploy deploy. Proven end to end with release **1.2.1**:
 - [x] Tags: [tagged-resources.txt](tagged-resources.txt), every resource tagged `Project=college-events-api`.
   KMS keys from earlier failed deploys still appear here while they are *pending deletion*
   (7-day window). AWS does not charge for them, and they disappear on their own.
-- [ ] Clean-up, **after the evaluation only**: output of `./scripts/cleanup.sh all`, saved as
+- [ ] Clean-up, **after the evaluation only** (not part of tonight's evidence): output of `./scripts/cleanup.sh all`, saved as
   `cleanup.txt` plus a screenshot.
