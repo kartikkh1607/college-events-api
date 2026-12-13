@@ -1,0 +1,51 @@
+{
+    "deploymentInfo": {
+        "applicationName": "college-events-api-dev-ServerlessDeploymentApplication-eJ1n7bNQOt9b",
+        "deploymentGroupName": "college-events-api-dev-EventsReadFunctionDeploymentGroup-h2nRgdB7UY7C",
+        "deploymentConfigName": "CodeDeployDefault.LambdaCanary10Percent5Minutes",
+        "deploymentId": "d-741UW737M",
+        "previousRevision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "74249d34b747cdfd1ee011af3a7ec829c6d7e44c016a996ef215976d442a3a2e"
+            }
+        },
+        "revision": {
+            "revisionType": "String",
+            "string": {
+                "sha256": "d858bf257f5779cc06930e7abee4b494a3da496ebe25beaedc95c71bae7b879d"
+            }
+        },
+        "status": "Succeeded",
+        "createTime": "2026-12-13T20:45:12.866000+05:30",
+        "completeTime": "2026-12-13T20:50:15.706000+05:30",
+        "deploymentOverview": {
+            "Pending": 0,
+            "InProgress": 0,
+            "Succeeded": 1,
+            "Failed": 0,
+            "Skipped": 0,
+            "Ready": 0
+        },
+        "description": "CloudFormation Deployment - arn:aws:cloudformation:ap-south-1:<account-id>:stack/college-events-api-dev/be4cadc0-f6f6-11f1-9e35-06fffd07e5eb - 8b407b82-ecc9-4fde-a0cc-f35bab65cdd7",
+        "creator": "user",
+        "ignoreApplicationStopFailures": false,
+        "autoRollbackConfiguration": {
+            "enabled": true,
+            "events": [
+                "DEPLOYMENT_FAILURE",
+                "DEPLOYMENT_STOP_ON_REQUEST",
+                "DEPLOYMENT_STOP_ON_ALARM"
+            ]
+        },
+        "updateOutdatedInstancesOnly": false,
+        "deploymentStyle": {
+            "deploymentType": "BLUE_GREEN",
+            "deploymentOption": "WITH_TRAFFIC_CONTROL"
+        },
+        "instanceTerminationWaitTimeStarted": false,
+        "fileExistsBehavior": "DISALLOW",
+        "deploymentStatusMessages": [],
+        "computePlatform": "Lambda"
+    }
+}

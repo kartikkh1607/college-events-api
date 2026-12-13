@@ -1,0 +1,27 @@
+# GitHub Actions run 49126267905 (push to main, commit 1f1a117, release 1.2.1)
+# https://github.com/kartikkh1607/college-events-api/actions/runs/49126267905
+# Excerpt: one line per gate result, the OIDC claims, credentials, package and publish.
+
+Run actions/checkout@v4	15:13:04Z    repository: kartikkh1607/college-events-api
+Run actions/checkout@v4	15:13:05Z  Syncing repository: kartikkh1607/college-events-api
+Install tools (same versions as buildspec.yml)	15:13:49Z  SAM CLI, version 1.175.0
+Security scan - Python (bandit)	15:13:54Z  	No issues identified.
+Security scan - templates (checkov)	15:13:57Z  Passed checks: 86, Failed checks: 0, Skipped checks: 15
+Unit tests (pytest)	15:13:58Z  25 passed in 0.22s
+Validate and build (SAM)	15:14:00Z  /home/runner/work/college-events-api/college-events-api/template.yaml is a valid SAM Template
+Validate and build (SAM)	15:14:02Z  Build Succeeded
+Show the OIDC token claims (no token printed)	15:14:03Z  iss: https://token.actions.githubusercontent.com
+Show the OIDC token claims (no token printed)	15:14:03Z  aud: sts.amazonaws.com
+Show the OIDC token claims (no token printed)	15:14:03Z  sub: repo:kartikkh1607@180724385/college-events-api@1488173232:ref:refs/heads/main
+Show the OIDC token claims (no token printed)	15:14:03Z  ref: refs/heads/main
+Show the OIDC token claims (no token printed)	15:14:03Z  repository: kartikkh1607/college-events-api
+Show the OIDC token claims (no token printed)	15:14:03Z  repository_owner_id: 180724385
+Show the OIDC token claims (no token printed)	15:14:03Z  repository_id: 1488173232
+Show the OIDC token claims (no token printed)	15:14:03Z  event_name: push
+Get AWS credentials through OIDC	15:14:04Z  Assuming role with OIDC
+Get AWS credentials through OIDC	15:14:04Z  Authenticated as assumedRoleId AROA6DXBFC2DCVPOOMRXA:gha-release-49126267905
+Package (sam package into the artifact bucket, sam/<commit>/)	15:14:08Z  Successfully packaged artifacts and wrote output template to file packaged.yaml.
+Package (sam package into the artifact bucket, sam/<commit>/)	15:14:09Z    "app_version": "1.2.1",
+Package (sam package into the artifact bucket, sam/<commit>/)	15:14:09Z    "commit": "1f1a117f9047f1a377ed19760cca4e55df70d526",
+Package (sam package into the artifact bucket, sam/<commit>/)	15:14:09Z    "run_url": "https://github.com/kartikkh1607/college-events-api/actions/runs/49126267905",
+Publish artifact.zip (starts CodePipeline through EventBridge)	15:14:13Z  Published release 1f1a117f9047f1a377ed19760cca4e55df70d526 -> CodePipeline starts Deploy-Dev

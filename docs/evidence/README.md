@@ -43,6 +43,26 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
   [deploy-stage-dev-1.3.0-buggy.log](deploy-stage-dev-1.3.0-buggy.log) (ends in "Failed to create/update the stack": the rollback).
   Screenshot `deploy-stage-terminal.png` of a terminal running `./scripts/deploy-stage.sh` stands in for the pipeline screenshot.
 
+### Release pipeline: GitHub Actions → S3 → EventBridge → CodePipeline (criterion 4)
+Since 13 Dec 2026, 20:30 IST the build runs in GitHub Actions (CodeBuild quota 0, see above), and
+CodePipeline + CodeDeploy deploy. Proven end to end with release **1.2.1**:
+- [x] Commit `1f1a117` (APP_VERSION 1.2.1, PR #14) merged to `main` at 15:13 UTC. GitHub Actions started by itself:
+  [run 49126267905](https://github.com/kartikkh1607/college-events-api/actions/runs/49126267905), gate green
+  (bandit no issues, checkov 86 passed / 0 failed, 25 tests, `sam validate`/`build`), OIDC credentials, `sam package`,
+  `artifact.zip` published. Excerpt: [github-actions/actions-run-1.2.1-excerpt.txt](github-actions/actions-run-1.2.1-excerpt.txt);
+  all runs: [github-actions/actions-runs.txt](github-actions/actions-runs.txt).
+- [x] OIDC token claims from the run: `aud: sts.amazonaws.com`,
+  `sub: repo:kartikkh1607@180724385/college-events-api@1488173232:ref:refs/heads/main` (immutable format,
+  owner ID and repository ID), matching the trust policy of `GitHubActionsReleaseRole`. No AWS keys in GitHub.
+- [x] EventBridge started CodePipeline execution `c04846c0` (trigger `CloudWatchEvent`): Source ✓ → Deploy-Dev ✓ →
+  **Approval waiting**. Prod not approved. [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt).
+  The earlier execution `7c3cc68d` (re-release of unchanged 1.2.0 when the workflow PR merged) was rejected at Approval so 1.2.1 could take its place.
+- [x] Deploy-Dev ran the CodeDeploy canary (`LambdaCanary10Percent5Minutes`), both Succeeded:
+  [read `d-741UW737M`](github-actions/codedeploy-dev-1.2.1-read.json),
+  [write `d-IU57XF37M`](github-actions/codedeploy-dev-1.2.1-write.json) (20:44–20:50 IST);
+  `traffic.sh dev` during the canary: 892 OK, 0 errors. Dev `/health` → `1.2.1`, prod `/health` → `1.2.0`.
+- [ ] Screenshots: the Actions run page, and the CodePipeline page showing Approval waiting (`actions-run.png`, `pipeline-approval.png`).
+
 ### Canary release (UC06 deliverable, criterion 4)
 - [x] Canary completed at **100%**, all three steps Succeeded with `LambdaCanary10Percent5Minutes`:
   [dev `d-5A4S0117M`](screenshots/canary-dev-1.2.0-succeeded.png),

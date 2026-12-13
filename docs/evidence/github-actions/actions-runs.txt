@@ -1,0 +1,6 @@
+# GitHub Actions runs (release workflow)
+2026-12-13T15:13:01Z  push	main	1f1a117	success	https://github.com/kartikkh1607/college-events-api/actions/runs/49126267905
+2026-12-13T15:11:46Z  pull_request	feature/release-1.2.1	70a318f	success	https://github.com/kartikkh1607/college-events-api/actions/runs/49126133975
+2026-12-13T15:06:04Z  pull_request	docs/screenshots-plan-b	b76ee60	success	https://github.com/kartikkh1607/college-events-api/actions/runs/49125526214
+2026-12-13T15:04:06Z  push	main	572b078	success	https://github.com/kartikkh1607/college-events-api/actions/runs/49125319035
+2026-12-13T14:59:18Z  pull_request	feature/github-actions-build	444423e	success	https://github.com/kartikkh1607/college-events-api/actions/runs/49124795893
