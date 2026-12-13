@@ -64,10 +64,39 @@ the read function only reads, and the write function only writes and deletes.
 ## CI/CD and deployment
 
 **Explain your pipeline.**
-Push to `main` → CodePipeline pulls the code through a CodeConnections GitHub connection → CodeBuild
-lints templates, runs bandit and checkov, runs unit tests and packages the app into S3 →
-**Deploy-Dev** updates `college-events-api-dev` (CodeDeploy canary) → **Manual Approval** →
-**Deploy-Prod** updates `college-events-api-prod` with the same package and the same canary.
+Push to `main` → **GitHub Actions** lints the templates, runs bandit and checkov, runs the unit
+tests, and packages the app (`sam package`) → it uploads `artifact.zip` to a versioned S3 source
+bucket → an **EventBridge** rule on that upload starts **CodePipeline** → **Deploy-Dev** updates
+`college-events-api-dev` (CodeDeploy canary) → **Manual Approval** → **Deploy-Prod** updates
+`college-events-api-prod` with the same package and the same canary.
+
+**Why GitHub Actions for the build, and not CodeBuild?**
+CodeBuild cannot start in this account: new accounts get a concurrent-build quota of 0, every build
+failed with `AccountLimitExceededException`, and the increase request is still with AWS Support
+(evidence in `docs/evidence/codebuild-quota-error.txt`). CodePipeline's Commands action also runs on
+CodeBuild capacity, so it was blocked too. UC06 asks for CodePipeline and CodeDeploy, and both are
+still used for every deployment: only the *build* moved. The gate is identical to `buildspec.yml`
+(same tools, same checkov version), and the CodeBuild project stays in the template, unused, so the
+Build stage can return when the quota is raised. It is also a common real-world split: the build
+runs where the code lives, and deployment stays inside the AWS account.
+
+**How does GitHub Actions get into AWS without access keys? (OIDC)**
+GitHub issues each job a short-lived signed token (a JWT). The pipeline stack registers GitHub as an
+**OIDC identity provider** in IAM, and the role `GitHubActionsReleaseRole` trusts that provider only
+when two claims match: `aud` must be `sts.amazonaws.com`, and `sub` must be
+`repo:kartikkh1607@180724385/college-events-api@1488173232:ref:refs/heads/main`. That subject
+contains the owner ID and the repository ID, GitHub's immutable format for repositories created
+after July 2026, so even a deleted and re-created repository with the same name cannot assume the
+role, and neither can another branch or a pull request. The job calls `AssumeRoleWithWebIdentity` and
+gets credentials that expire within an hour. Nothing long-lived is stored in GitHub, so nothing can leak.
+The role can only upload `artifact.zip` and the packaged code under `sam/*`. It cannot deploy anything
+itself: CloudFormation runs as the pipeline's separate deploy role.
+
+**Why S3 + EventBridge between GitHub and CodePipeline?**
+The S3 source action takes a versioned object as the pipeline input, so every execution records the
+exact artifact version it deployed. That is the same `packaged.yaml` for dev and prod, built once.
+EventBridge starts the pipeline as soon as the object is written, instead of polling. The bucket is
+encrypted with the pipeline's KMS key; only the release role can write and only the pipeline can read.
 
 **Why have dev and prod if you already have a canary?**
 The canary limits the impact to 10% of users, but they are still real users. Dev takes that hit first,
@@ -140,12 +169,15 @@ It allows CloudFormation to process macros and transforms such as `AWS::Serverle
 `CAPABILITY_IAM` acknowledges that the stack creates IAM roles.
 
 **What was created manually?**
-Only approving the GitHub connection, which AWS requires a human to do, and confirming the SNS email.
+Nothing in AWS. The OIDC provider and roles are in the pipeline stack, and `deploy-pipeline.sh` sets
+the three GitHub repository variables (role ARN, bucket names) from the stack outputs. The only
+manual step is confirming the SNS email.
 
 ## Security
 
 **How do you avoid hard-coded credentials?**
-GitHub uses a CodeConnections connection, so no tokens or AWS keys are in the repo. The admin token
+GitHub Actions authenticates with OIDC (short-lived credentials), so no tokens or AWS keys are in the
+repo or in GitHub secrets. The role ARN is a repository variable, not in the code. The admin token
 is generated inside Secrets Manager by CloudFormation and read at runtime by the write function only.
 
 **Why `hmac.compare_digest` for the token?**
