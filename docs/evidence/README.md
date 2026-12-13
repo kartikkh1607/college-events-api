@@ -29,7 +29,8 @@ rollback below; neither needs CodeBuild. Times are IST (UTC+5:30) unless the fil
 ## Checklist
 
 ### Pipeline (criterion 4)
-- [ ] Pipeline run green through Deploy-Prod: screenshot `pipeline-green.png`.
+- [x] **Pipeline run green through Deploy-Prod**: execution `c04846c0` (release 1.2.1), every stage Succeeded,
+  [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt). Screenshot `pipeline-green.png` still to add.
 - [x] CLI: [pipeline-executions.txt](pipeline-executions.txt), [pipeline-state.txt](pipeline-state.txt).
   **Current state:** Build fails because the account's CodeBuild quota is 0
   (README section 7, *Known limitations*). Re-run the script once the quota is raised and the pipeline is green.
@@ -54,14 +55,20 @@ CodePipeline + CodeDeploy deploy. Proven end to end with release **1.2.1**:
 - [x] OIDC token claims from the run: `aud: sts.amazonaws.com`,
   `sub: repo:kartikkh1607@180724385/college-events-api@1488173232:ref:refs/heads/main` (immutable format,
   owner ID and repository ID), matching the trust policy of `GitHubActionsReleaseRole`. No AWS keys in GitHub.
-- [x] EventBridge started CodePipeline execution `c04846c0` (trigger `CloudWatchEvent`): Source ✓ → Deploy-Dev ✓ →
-  **Approval waiting**. Prod not approved. [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt).
+- [x] EventBridge started CodePipeline execution `c04846c0` (trigger `CloudWatchEvent`): Source ✓ (S3 object version) →
+  Deploy-Dev ✓ (20:44–20:50 IST) → Approval ✓ (approved by the owner at 20:56) → **Deploy-Prod ✓** (20:56–21:02).
+  [github-actions/pipeline-executions.txt](github-actions/pipeline-executions.txt).
   The earlier execution `7c3cc68d` (re-release of unchanged 1.2.0 when the workflow PR merged) was rejected at Approval so 1.2.1 could take its place.
 - [x] Deploy-Dev ran the CodeDeploy canary (`LambdaCanary10Percent5Minutes`), both Succeeded:
   [read `d-741UW737M`](github-actions/codedeploy-dev-1.2.1-read.json),
   [write `d-IU57XF37M`](github-actions/codedeploy-dev-1.2.1-write.json) (20:44–20:50 IST);
-  `traffic.sh dev` during the canary: 892 OK, 0 errors. Dev `/health` → `1.2.1`, prod `/health` → `1.2.0`.
-- [ ] Screenshots: the Actions run page, and the CodePipeline page showing Approval waiting (`actions-run.png`, `pipeline-approval.png`).
+  `traffic.sh dev` during the canary: 892 OK, 0 errors (1152 OK, 0 errors over the whole run).
+- [x] Deploy-Prod ran the same canary on prod, both Succeeded:
+  [read `d-D1ARNA37M`](github-actions/codedeploy-prod-1.2.1-read.json),
+  [write `d-2Z2NFX27M`](github-actions/codedeploy-prod-1.2.1-write.json) (20:56–21:02 IST);
+  `traffic.sh prod`: 725 OK, 0 errors. Dev and prod `/health` → `1.2.1`.
+- [ ] Screenshots: the Actions run page (`actions-run.png`), the pipeline green through Deploy-Prod
+  (`pipeline-green.png`), and the prod canary at 10% / 100% (`d-D1ARNA37M`).
 
 ### Canary release (UC06 deliverable, criterion 4)
 - [x] Canary completed at **100%**, all three steps Succeeded with `LambdaCanary10Percent5Minutes`:
