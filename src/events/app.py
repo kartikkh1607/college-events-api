@@ -20,12 +20,12 @@ from decimal import Decimal
 import boto3
 from botocore.exceptions import ClientError
 
-APP_VERSION = "1.3.0-buggy"
+APP_VERSION = "1.2.2"
 
 # Flip to True ONLY for the rollback demo (see docs/demo-runbook.md).
 # It breaks GET /events but leaves /health working, so the pre-traffic
 # hook passes and the CloudWatch alarm is what catches the bad release.
-SIMULATE_FAILURE = True
+SIMULATE_FAILURE = False
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
